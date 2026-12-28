@@ -11,8 +11,8 @@ API adalah satu-satunya pemilik database (**D1**) & storage (**R2**).
 | ----------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`        | Next.js 16 (App Router), Tailwind CSS 4, React 19, R3F (`@react-three/fiber` + `three`), GSAP + ScrollTrigger, Lenis |
 | `apps/backoffice` | Next.js 16 (App Router), Tailwind CSS 4 — panel admin terpisah (port 3001)                                           |
-| `apps/api`        | Hono di Cloudflare Workers — satu-satunya pemilik D1 & R2; dev lokal via `wrangler dev` (:8787) |
-| `packages/db`     | Drizzle ORM + D1 — client tunggal, dipakai hanya oleh `apps/api`; drizzle-kit untuk generate migrasi |
+| `apps/api`        | Hono di Cloudflare Workers — satu-satunya pemilik D1 & R2; dev lokal via `wrangler dev` (:8787)                      |
+| `packages/db`     | Drizzle ORM + D1 — client tunggal, dipakai hanya oleh `apps/api`; drizzle-kit untuk generate migrasi                 |
 | `packages/shared` | Skema Zod & tipe DTO bersama, helper auth (scrypt + token HMAC), logger pino                                         |
 | Logging           | [pino](https://getpino.io) — JSON terstruktur ke stdout, child logger per service                                    |
 
@@ -77,13 +77,13 @@ password: rascal123
 Salin `.env.example` ke `.env` di root. Semua variabel opsional saat
 development (ada default di kode):
 
-| Variabel                     | Default                 | Keterangan                                                          |
-| ---------------------------- | ----------------------- | ------------------------------------------------------------------- |
+| Variabel                     | Default                 | Keterangan                                                                                                                               |
+| ---------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `AUTH_SECRET`                | `rascal-dev-secret`     | Secret HMAC token sesi — dipakai API (penerbit) & backoffice (verifikasi lokal); **wajib diganti di production** (`wrangler secret put`) |
-| `API_URL`                    | `http://localhost:8787` | URL REST API — dipakai web & backoffice untuk fetch server-side |
-| `LOG_LEVEL`                  | `info`                  | Level log (`debug`/`info`/`warn`/`error`)                  |
-| `NEXT_PUBLIC_SITE_URL`       | `http://localhost:3000` | URL situs utama — dipakai backoffice untuk link kembali ke situs    |
-| `NEXT_PUBLIC_BACKOFFICE_URL` | `http://localhost:3001` | URL backoffice — dipakai web untuk link ke panel admin              |
+| `API_URL`                    | `http://localhost:8787` | URL REST API — dipakai web & backoffice untuk fetch server-side                                                                          |
+| `LOG_LEVEL`                  | `info`                  | Level log (`debug`/`info`/`warn`/`error`)                                                                                                |
+| `NEXT_PUBLIC_SITE_URL`       | `http://localhost:3000` | URL situs utama — dipakai backoffice untuk link kembali ke situs                                                                         |
+| `NEXT_PUBLIC_BACKOFFICE_URL` | `http://localhost:3001` | URL backoffice — dipakai web untuk link ke panel admin                                                                                   |
 
 `apps/web` dan `apps/backoffice` memuat `.env` root via `loadEnvConfig` di
 `next.config.ts`. `apps/api` (Worker) membaca env yang sama via flag
@@ -94,18 +94,18 @@ Catatan fish: set variabel satu perintah dengan `env KEY=value pnpm dev:api`.
 
 ## Scripts (dari root)
 
-| Perintah                                      | Fungsi                                       |
-| --------------------------------------------- | -------------------------------------------- |
-| `pnpm dev`                                    | Jalankan semua app secara paralel            |
-| `pnpm dev:web` / `dev:backoffice` / `dev:api` | Jalankan satu app saja                       |
-| `pnpm build`                                  | Build seluruh workspace                      |
-| `pnpm typecheck`                              | `tsc --noEmit` di semua workspace            |
-| `pnpm lint`                                   | Ultracite (Biome) check seluruh repo         |
-| `pnpm lint:fix`                               | Ultracite fix — auto-fix + format            |
-| `pnpm db:generate`                            | Generate file migrasi SQL dari skema Drizzle |
+| Perintah                                      | Fungsi                                                |
+| --------------------------------------------- | ----------------------------------------------------- |
+| `pnpm dev`                                    | Jalankan semua app secara paralel                     |
+| `pnpm dev:web` / `dev:backoffice` / `dev:api` | Jalankan satu app saja                                |
+| `pnpm build`                                  | Build seluruh workspace                               |
+| `pnpm typecheck`                              | `tsc --noEmit` di semua workspace                     |
+| `pnpm lint`                                   | Ultracite (Biome) check seluruh repo                  |
+| `pnpm lint:fix`                               | Ultracite fix — auto-fix + format                     |
+| `pnpm db:generate`                            | Generate file migrasi SQL dari skema Drizzle          |
 | `pnpm db:migrate`                             | Terapkan migrasi ke D1 lokal (`wrangler ... --local`) |
-| `pnpm db:migrate:remote`                      | Terapkan migrasi ke D1 remote (butuh login) |
-| `pnpm db:seed`                                | Reset + isi data contoh ke D1 lokal via SQL |
+| `pnpm db:migrate:remote`                      | Terapkan migrasi ke D1 remote (butuh login)           |
+| `pnpm db:seed`                                | Reset + isi data contoh ke D1 lokal via SQL           |
 
 ## REST API (ringkasan)
 
@@ -146,55 +146,45 @@ log. Level diatur dengan env `LOG_LEVEL` (default `info`).
 - **Backoffice**: login berhasil/gagal.
 - **DB**: hasil migrasi dan seed.
 
-## Persiapan Cloudflare
+## Cloudflare
 
-Setiap app sudah memiliki konfigurasi Wrangler sendiri (`wrangler.jsonc` di
-direktori app) dengan binding **D1** (database) dan **R2** (penyimpanan gambar
-untuk fitur upload nanti):
+Arsitektur deploy: **API adalah satu-satunya pemilik D1 & R2**; `apps/web` &
+`apps/backoffice` adalah klien HTTP murni yang memanggil API via `API_URL`.
 
-| App               | Config                                    | Binding                                            |
-| ----------------- | ----------------------------------------- | -------------------------------------------------- |
-| `apps/api`        | `wrangler.jsonc` → `src/worker.ts`        | D1 (`DB`), R2 (`IMAGES`)                           |
-| `apps/web`        | `wrangler.jsonc` → `.open-next/worker.js` | D1 (`DB`) — gambar disajikan via URL publik bucket |
-| `apps/backoffice` | `wrangler.jsonc` → `.open-next/worker.js` | D1 (`DB`), R2 (`IMAGES` — upload dari panel admin) |
+Alur data: `Browser → Next.js → HTTP → API Hono (Worker) → D1 + R2`.
 
-Ketiganya menunjuk ke **satu database D1 yang sama** (`rascal`) dan satu bucket
-R2 (`rascal-images`). Script per app: `cf:dev` (`wrangler dev`) dan `cf:deploy`
-(`wrangler deploy`) — jalankan dari direktori app atau via
-`pnpm --filter <app> cf:dev`. Login akun: `pnpm wrangler login` dari root.
+Status saat ini:
 
-### Mengisi placeholder
+- **API sudah Worker-native dan terverifikasi lokal** — `pnpm dev:api`
+  menjalankan `wrangler dev` di :8787 dengan D1 lokal (miniflare); migrasi via
+  `pnpm db:migrate`, seed via `pnpm db:seed`. Entry: `apps/api/src/index.ts`.
+  `wrangler deploy --dry-run` juga lulus (bundle bersih tanpa modul native).
+- **Config per app sudah ada** (`wrangler.jsonc` di tiap app):
 
-1. `pnpm wrangler login`
-2. `pnpm wrangler d1 create rascal` → salin `database_id` ke ketiga
-   `wrangler.jsonc` (ganti `PASTE_DATABASE_ID_DI_SINI`)
-3. `pnpm wrangler r2 bucket create rascal-images`
-4. Untuk `wrangler dev` lokal, buat `.dev.vars` di tiap app berisi
-   `AUTH_SECRET=...` (file ini sudah di-gitignore bersama `.wrangler/` dan
-   `.open-next/`)
+  | App               | Entry                  | Binding                                        |
+  | ----------------- | ---------------------- | ---------------------------------------------- |
+  | `apps/api`        | `src/index.ts`         | D1 (`DB`) + R2 (`R2`) — pemilik data & storage |
+  | `apps/web`        | `.open-next/worker.js` | tanpa binding DB — `vars.API_URL` → URL API    |
+  | `apps/backoffice` | `.open-next/worker.js` | tanpa binding DB — `vars.API_URL` → URL API    |
 
-### Prasyarat kode yang masih pending
-
-Config di atas adalah **template** — deploy belum bisa jalan sampai refactor
-berikut selesai:
-
-1. **Dual client database (D1).** better-sqlite3 adalah modul native yang tidak
-   bisa jalan di Workers. Rencana: semua call site query diubah memakai `await`
-   (aman untuk driver sync maupun async), lalu client dipilih via env — lokal
-   tetap better-sqlite3, production D1.
-2. **OpenNext untuk app Next.js** (`apps/web`, `apps/backoffice`): pasang
-   `@opennextjs/cloudflare`, tambah `open-next.config.ts`; build-nya
-   menghasilkan `.open-next/` yang ditunjuk `main`/`assets` di config. Kedua
-   app bersifat dinamis (SSR + server actions) sehingga butuh Workers +
-   OpenNext, bukan Pages statis.
-3. **Migrasi D1**: terapkan migrasi Drizzle yang ada via
-   `wrangler d1 migrations apply rascal` — lokasi SQL sudah di-wire lewat
-   `migrations_dir` di masing-masing config.
-
-Entry Worker untuk API (`apps/api/src/worker.ts`) sudah ada. Konvensi deploy
-tetap per-app: deploy satu app tidak menyentuh app lain; root hanya menyimpan
-script lingkup repo (lint, typecheck, build, `db:*`) plus wrapper tipis
-opsional seperti `"deploy:api": "pnpm --filter api deploy"`.
+- **Yang masih pending**:
+  1. **Login & resource remote** (sekali, butuh akunmu): `pnpm wrangler login`,
+     lalu dari `apps/api`: `pnpm exec wrangler d1 create rascal` (salin
+     `database_id` ke `apps/api/wrangler.jsonc`, ganti dummy UUID) dan
+     `pnpm exec wrangler r2 bucket create rascal-images`.
+  2. **OpenNext untuk web & backoffice**: pasang `@opennextjs/cloudflare`,
+     tambah `open-next.config.ts`, dan script `preview`/`deploy` via
+     `opennextjs-cloudflare build && ...` — **jangan** `wrangler deploy`
+     mentah di app Next.js (entry `.open-next/worker.js` baru ada setelah
+     build). Dev lokal tetap `next dev` biasa dengan HMR.
+  3. **Deploy berurutan**: API dulu (`pnpm --filter api deploy`), catat URL
+     workers.dev-nya, isi ke `vars.API_URL` di wrangler.jsonc web &
+     backoffice, baru deploy keduanya. Secret production:
+     `wrangler secret put AUTH_SECRET` di app yang memakainya.
+- Upload gambar nanti lewat API (backoffice → HTTP → API → R2), sehingga R2
+  hanya perlu di-bind di `apps/api`.
+- File lokal (`.dev.vars`, `.wrangler/`, `.open-next/`,
+  `worker-configuration.d.ts`, `packages/db/.seed.sql`) sudah di-gitignore.
 
 ## Catatan monorepo
 
