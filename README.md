@@ -1,0 +1,154 @@
+# Rascal — Monorepo Studio Tattoo
+
+Website profil studio tattoo (landing page + backoffice) dan REST API,
+dibangun sebagai monorepo **pnpm workspaces** dengan versi dependensi
+terpusat via fitur **`catalog:`**.
+
+## Stack
+
+| Bagian            | Teknologi                                                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`        | Next.js 16 (App Router), Tailwind CSS 4, React 19, R3F (`@react-three/fiber` + `three`), GSAP + ScrollTrigger, Lenis |
+| `apps/api`        | Hono + `@hono/node-server`, dijalankan dengan `tsx`                                                                  |
+| `packages/db`     | Drizzle ORM + `better-sqlite3` (SQLite di `data/rascal.db`, WAL + `synchronous=NORMAL`), drizzle-kit untuk migrasi   |
+| `packages/shared` | Skema Zod & tipe DTO bersama, helper auth (scrypt + token HMAC), logger pino                                         |
+| Logging           | [pino](https://getpino.io) — JSON terstruktur ke stdout, child logger per service                                    |
+
+## Struktur
+
+```text
+rascal/
+├── apps/
+│   ├── web/          # Next.js — landing page + backoffice (/backoffice)
+│   └── api/          # Hono REST API (port 4000)
+├── packages/
+│   ├── db/           # @rascal/db — skema Drizzle, client, migrasi, seed
+│   └── shared/       # @rascal/shared — skema Zod, DTO, auth
+├── data/             # rascal.db (di-gitignore)
+├── pnpm-workspace.yaml   # workspaces + catalog: + onlyBuiltDependencies
+├── package.json
+├── tsconfig.base.json
+└── .env.example
+```
+
+## Prasyarat
+
+- Node.js >= 22
+- pnpm 10 (`corepack enable` atau `npm i -g pnpm`)
+
+## Quick start
+
+```fish
+# 1. Install semua dependensi (satu lockfile di root)
+pnpm install
+
+# 2. Siapkan database: generate migrasi (saat skema berubah), jalankan, lalu seed
+pnpm db:generate     # hanya perlu diulang ketika src/schema.ts berubah
+pnpm db:migrate      # membuat/migrasi data/rascal.db
+pnpm db:seed         # data contoh + akun backoffice (aman diulang)
+
+# 3. Jalankan aplikasi
+pnpm dev:api         # REST API di http://localhost:4000
+pnpm dev:web         # website di http://localhost:3000
+# atau keduanya sekaligus:
+pnpm dev
+```
+
+Buka http://localhost:3000 untuk situs, http://localhost:3000/backoffice
+untuk backoffice.
+
+**Akun backoffice default (development):**
+
+```text
+email:    admin@rascal.tattoo
+password: rascal123
+```
+
+## Variabel environment
+
+Salin `.env.example` ke `.env` di root. Semua variabel opsional saat
+development (ada default di kode):
+
+| Variabel       | Default                 | Keterangan                                                          |
+| -------------- | ----------------------- | ------------------------------------------------------------------- |
+| `AUTH_SECRET`  | `rascal-dev-secret`     | Secret HMAC token sesi backoffice — **wajib diganti di production** |
+| `DATABASE_URL` | `<root>/data/rascal.db` | Lokasi file SQLite                                                  |
+| `PORT`         | `4000`                  | Port REST API                                                       |
+| `LOG_LEVEL`    | `info`                  | Level log pino (`trace`/`debug`/`info`/`warn`/`error`/`fatal`)      |
+
+`apps/web` memuat `.env` root via `loadEnvConfig` di `next.config.ts`;
+`apps/api` memuatnya via flag `--env-file-if-exists` pada `tsx`.
+Variabel environment shell selalu menang atas file `.env`.
+Catatan fish: set variabel satu perintah dengan `env KEY=value pnpm dev:api`.
+
+## Scripts (dari root)
+
+| Perintah                           | Fungsi                                       |
+| ---------------------------------- | -------------------------------------------- |
+| `pnpm dev` / `dev:web` / `dev:api` | Jalankan semua / web saja / api saja         |
+| `pnpm build`                       | Build seluruh workspace                      |
+| `pnpm typecheck`                   | `tsc --noEmit` di semua workspace            |
+| `pnpm lint`                        | Ultracite (Biome) check seluruh repo         |
+| `pnpm lint:fix`                    | Ultracite fix — auto-fix + format            |
+| `pnpm db:generate`                 | Generate file migrasi SQL dari skema Drizzle |
+| `pnpm db:migrate`                  | Jalankan migrasi ke `data/rascal.db`         |
+| `pnpm db:seed`                     | Isi data contoh (lewati jika sudah terisi)   |
+| `pnpm db:studio`                   | Buka Drizzle Studio untuk inspeksi DB        |
+
+## REST API (ringkasan)
+
+Publik:
+
+```text
+GET  /health
+GET  /api/artists              GET  /api/artists/:slug
+GET  /api/services             GET  /api/portfolio?featured=1&artistId=2
+GET  /api/testimonials         POST /api/bookings
+                               POST /api/testimonials
+                               POST /api/auth/login
+```
+
+Admin (header `Authorization: Bearer <token>` dari `/api/auth/login`):
+
+```text
+GET    /api/admin/overview
+GET    /api/admin/bookings          PATCH /api/admin/bookings/:id
+GET/POST /api/admin/artists         GET/POST /api/admin/services
+GET/POST /api/admin/portfolio
+GET    /api/admin/testimonials      PATCH /api/admin/testimonials/:id
+                                    DELETE /api/admin/testimonials/:id
+```
+
+## Logging
+
+Semua runtime memakai **pino** (JSON terstruktur ke stdout) via modul bersama
+`@rascal/shared/logger`: `createLogger("api" | "web" | "db")` mengembalikan
+child logger yang otomatis membawa field `service` di setiap baris log. Level
+diatur dengan env `LOG_LEVEL` (default `info`).
+
+- **API**: setiap request (method, path, status, durasi), login berhasil/gagal,
+  akses admin tanpa token, dan error tak ter-handle.
+- **Web**: event server action — login backoffice berhasil/gagal, booking baru.
+- **DB**: hasil migrasi dan seed.
+
+## Catatan monorepo
+
+- **Satu `pnpm-lock.yaml` di root** — jangan jalankan `pnpm install` di dalam
+  sub-direktori app/package.
+- Semua versi dependensi eksternal didefinisikan sekali di `catalog:` pada
+  `pnpm-workspace.yaml`; `package.json` tiap workspace mereferensikannya
+  dengan `"nama-paket": "catalog:"`. Untuk menaikkan versi, ubah di satu
+  tempat lalu jalankan `pnpm install`.
+- Package internal (`@rascal/db`, `@rascal/shared`) di-consume sebagai source
+  TypeScript langsung (tanpa build step) — `apps/web` meng-compile-nya via
+  `transpilePackages`, `apps/api` via `tsx`.
+- `better-sqlite3` v13 membundel binary prebuilt per platform
+  (`prebuilds/linux-x64.node`) yang dimuat otomatis saat `require` — tidak
+  perlu `node-gyp rebuild`, sehingga tidak ada entri `onlyBuiltDependencies`
+  di `pnpm-workspace.yaml`. Jika suatu saat menambah dependensi native yang
+  benar-benar perlu build script, daftarkan di sana.
+- Lint & format ditangani **Ultracite** (preset Biome `core` + `next` +
+  `react`) dengan satu konfigurasi di `biome.jsonc` root — ESLint tidak
+  dipakai lagi. Jalankan `pnpm lint` / `pnpm lint:fix` dari root.
+- File database (`data/*.db*` termasuk WAL/SHM), `node_modules`, dan `.env*`
+  (kecuali `.env.example`) sudah masuk `.gitignore` root.

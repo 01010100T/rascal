@@ -1,0 +1,45 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "extends": [
+    "ultracite/biome/core",
+    "ultracite/biome/next",
+    "ultracite/biome/react"
+  ],
+  "files": {
+    "includes": [
+      "!**/node_modules",
+      "!**/.next",
+      "!**/dist",
+      "!**/data",
+      "!**/drizzle/meta",
+      "!**/next-env.d.ts",
+      "!**/*.tsbuildinfo"
+    ]
+  },
+  "overrides": [
+    {
+      // JSX intrinsik R3F (args, attach, wireframe, dst.) bukan atribut DOM —
+      // false positive noUnknownAttribute.
+      "includes": ["apps/web/src/components/scene.tsx"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noUnknownAttribute": "off"
+          }
+        }
+      }
+    },
+    {
+      // Server action Next.js wajib async, tapi driver better-sqlite3
+      // sinkron sehingga tubuh fungsi tidak selalu punya await.
+      "includes": ["apps/web/src/lib/actions.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "useAwait": "off"
+          }
+        }
+      }
+    }
+  ]
+}

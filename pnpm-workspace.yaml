@@ -1,0 +1,52 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Satu sumber versi untuk seluruh workspace.
+# Referensikan dari package.json mana pun dengan: "nama-paket": "catalog:"
+catalog:
+  # Core / tooling
+  typescript: ^5.9.3
+  "@types/node": ^22.20.8
+  tsx: ^4.23.16
+  zod: ^4.6.7
+
+  # Database (SQLite via Drizzle ORM + better-sqlite3)
+  drizzle-orm: ^0.45.4
+  drizzle-kit: ^0.31.11
+  better-sqlite3: ^13.2.0
+  "@types/better-sqlite3": ^9.6.0
+
+  # REST API (Hono)
+  hono: ^5.0.6
+  "@hono/node-server": ^2.2.0
+
+  # Web (Next.js App Router)
+  next: ^16.5.3
+  "@next/env": ^16.5.3
+  react: ^19.3.1
+  react-dom: ^19.3.1
+  "@types/react": ^19.3.4
+  "@types/react-dom": ^19.3.0
+  tailwindcss: ^4.3.5
+  "@tailwindcss/postcss": ^4.3.5
+
+  # Web — 3D & animasi
+  three: ^0.188.0
+  "@types/three": ^0.188.0
+  "@react-three/fiber": ^9.8.2
+  gsap: ^3.15.1
+  lenis: ^1.3.32
+
+  # Lint & format — Ultracite (preset Biome), konfigurasi tunggal di
+  # biome.jsonc root. ESLint tidak dipakai lagi.
+  ultracite: ^8.4.2
+  "@biomejs/biome": ^2.6.12
+
+  # Logging
+  pino: ^10.4.0
+
+# Catatan build script (pnpm 10 memblokir lifecycle script dependensi secara
+# default): better-sqlite3 v13 sudah membundel binary prebuilt per platform
+# (prebuilds/linux-x64.node) yang dimuat otomatis saat require — TIDAK perlu
+# node-gyp rebuild, jadi tidak ada yang perlu diizinkan di sini.

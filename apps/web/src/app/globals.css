@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-bebas);
+
+  --color-ink: #0a0908;
+  --color-coal: #171512;
+  --color-bone: #ece7e1;
+  --color-blood: #b91c1c;
+  --color-ember: #ef4444;
+}
+
+body {
+  color: var(--color-bone);
+  background: var(--color-ink);
+}
+
+/* biome-ignore lint/suspicious/useBaseline: ::selection didukung luas di browser modern */
+::selection {
+  color: var(--color-bone);
+  background: var(--color-blood);
+}
+
+/* Lenis smooth scroll */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* Marquee strip */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee 32s linear infinite;
+}
