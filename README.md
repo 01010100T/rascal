@@ -1,8 +1,9 @@
 # Rascal — Monorepo Studio Tattoo
 
-Website profil studio tattoo (landing page + backoffice) dan REST API,
+Website profil studio tattoo (landing page + backoffice terpisah) dan REST API,
 dibangun sebagai monorepo **pnpm workspaces** dengan versi dependensi
-terpusat via fitur **`catalog:`**.
+terpusat via fitur **`catalog:`**. App Next.js adalah klien HTTP murni;
+API adalah satu-satunya pemilik database (**D1**) & storage (**R2**).
 
 ## Stack
 
@@ -10,8 +11,8 @@ terpusat via fitur **`catalog:`**.
 | ----------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`        | Next.js 16 (App Router), Tailwind CSS 4, React 19, R3F (`@react-three/fiber` + `three`), GSAP + ScrollTrigger, Lenis |
 | `apps/backoffice` | Next.js 16 (App Router), Tailwind CSS 4 — panel admin terpisah (port 3001)                                           |
-| `apps/api`        | Hono + `@hono/node-server`, dijalankan dengan `tsx`                                                                  |
-| `packages/db`     | Drizzle ORM + `better-sqlite3` (SQLite di `data/rascal.db`, WAL + `synchronous=NORMAL`), drizzle-kit untuk migrasi   |
+| `apps/api`        | Hono di Cloudflare Workers — satu-satunya pemilik D1 & R2; dev lokal via `wrangler dev` (:8787) |
+| `packages/db`     | Drizzle ORM + D1 — client tunggal, dipakai hanya oleh `apps/api`; drizzle-kit untuk generate migrasi |
 | `packages/shared` | Skema Zod & tipe DTO bersama, helper auth (scrypt + token HMAC), logger pino                                         |
 | Logging           | [pino](https://getpino.io) — JSON terstruktur ke stdout, child logger per service                                    |
 
@@ -22,11 +23,10 @@ rascal/
 ├── apps/
 │   ├── web/          # Next.js — landing page situs utama (port 3000)
 │   ├── backoffice/   # Next.js — panel admin terpisah (port 3001)
-│   └── api/          # Hono REST API (port 4000)
+│   └── api/          # Hono REST API di Workers (wrangler dev :8787) — pemilik D1 & R2
 ├── packages/
-│   ├── db/           # @rascal/db — skema Drizzle, client, migrasi, seed
+│   ├── db/           # @rascal/db — skema Drizzle, client D1, generator seed SQL
 │   └── shared/       # @rascal/shared — skema Zod, DTO, auth, logger
-├── data/             # rascal.db (di-gitignore)
 ├── pnpm-workspace.yaml   # workspaces + catalog:
 ├── biome.jsonc           # konfigurasi Ultracite (Biome)
 ├── package.json
@@ -42,24 +42,28 @@ rascal/
 ## Quick start
 
 ```fish
-# 1. Install semua dependensi (satu lockfile di root)
+# 1. Install dependensi + salin config env (satu lockfile di root)
 pnpm install
+cp .env.example .env
 
-# 2. Siapkan database: generate migrasi (saat skema berubah), jalankan, lalu seed
-pnpm db:generate     # hanya perlu diulang ketika src/schema.ts berubah
-pnpm db:migrate      # membuat/migrasi data/rascal.db
-pnpm db:seed         # data contoh + akun backoffice (aman diulang)
+# 2. Siapkan database D1 lokal: generate migrasi (saat skema berubah),
+#    terapkan ke D1 lokal, lalu seed (reset + data contoh + akun backoffice)
+pnpm db:generate     # hanya perlu diulang ketika packages/db/src/schema.ts berubah
+pnpm db:migrate      # wrangler d1 migrations apply DB --local
+pnpm db:seed         # generate SQL seed + wrangler d1 execute --local (aman diulang)
 
 # 3. Jalankan aplikasi
+pnpm dev:api         # REST API Worker di http://localhost:8787 (wrangler dev, D1 lokal)
 pnpm dev:web         # situs utama di http://localhost:3000
 pnpm dev:backoffice  # panel admin di http://localhost:3001
-pnpm dev:api         # REST API di http://localhost:4000
 # atau ketiganya sekaligus:
 pnpm dev
 ```
 
-Buka http://localhost:3000 untuk situs utama dan http://localhost:3001
-untuk backoffice (halaman login di http://localhost:3001/login).
+Buka http://localhost:3000 untuk situs utama, http://localhost:3001 untuk
+backoffice (login di http://localhost:3001/login), dan
+http://localhost:8787/health untuk cek API. Alur data:
+`Next.js → HTTP → API Worker (:8787) → D1 lokal`.
 
 **Akun backoffice default (development):**
 
@@ -75,15 +79,16 @@ development (ada default di kode):
 
 | Variabel                     | Default                 | Keterangan                                                          |
 | ---------------------------- | ----------------------- | ------------------------------------------------------------------- |
-| `AUTH_SECRET`                | `rascal-dev-secret`     | Secret HMAC token sesi backoffice — **wajib diganti di production** |
-| `DATABASE_URL`               | `<root>/data/rascal.db` | Lokasi file SQLite                                                  |
-| `PORT`                       | `4000`                  | Port REST API                                                       |
-| `LOG_LEVEL`                  | `info`                  | Level log pino (`trace`/`debug`/`info`/`warn`/`error`/`fatal`)      |
+| `AUTH_SECRET`                | `rascal-dev-secret`     | Secret HMAC token sesi — dipakai API (penerbit) & backoffice (verifikasi lokal); **wajib diganti di production** (`wrangler secret put`) |
+| `API_URL`                    | `http://localhost:8787` | URL REST API — dipakai web & backoffice untuk fetch server-side |
+| `LOG_LEVEL`                  | `info`                  | Level log (`debug`/`info`/`warn`/`error`)                  |
 | `NEXT_PUBLIC_SITE_URL`       | `http://localhost:3000` | URL situs utama — dipakai backoffice untuk link kembali ke situs    |
 | `NEXT_PUBLIC_BACKOFFICE_URL` | `http://localhost:3001` | URL backoffice — dipakai web untuk link ke panel admin              |
 
 `apps/web` dan `apps/backoffice` memuat `.env` root via `loadEnvConfig` di
-`next.config.ts`; `apps/api` memuatnya via flag `--env-file-if-exists` pada `tsx`.
+`next.config.ts`. `apps/api` (Worker) membaca env yang sama via flag
+`--env-file ../../.env` pada script `dev`-nya — jadi `AUTH_SECRET` punya
+**satu sumber** untuk penerbit token (API) dan verifikator (backoffice).
 Variabel environment shell selalu menang atas file `.env`.
 Catatan fish: set variabel satu perintah dengan `env KEY=value pnpm dev:api`.
 
@@ -98,9 +103,9 @@ Catatan fish: set variabel satu perintah dengan `env KEY=value pnpm dev:api`.
 | `pnpm lint`                                   | Ultracite (Biome) check seluruh repo         |
 | `pnpm lint:fix`                               | Ultracite fix — auto-fix + format            |
 | `pnpm db:generate`                            | Generate file migrasi SQL dari skema Drizzle |
-| `pnpm db:migrate`                             | Jalankan migrasi ke `data/rascal.db`         |
-| `pnpm db:seed`                                | Isi data contoh (lewati jika sudah terisi)   |
-| `pnpm db:studio`                              | Buka Drizzle Studio untuk inspeksi DB        |
+| `pnpm db:migrate`                             | Terapkan migrasi ke D1 lokal (`wrangler ... --local`) |
+| `pnpm db:migrate:remote`                      | Terapkan migrasi ke D1 remote (butuh login) |
+| `pnpm db:seed`                                | Reset + isi data contoh ke D1 lokal via SQL |
 
 ## REST API (ringkasan)
 
@@ -128,10 +133,12 @@ GET    /api/admin/testimonials      PATCH /api/admin/testimonials/:id
 
 ## Logging
 
-Semua runtime memakai **pino** (JSON terstruktur ke stdout) via modul bersama
-`@rascal/shared/logger`: `createLogger("api" | "web" | "backoffice" | "db")`
-mengembalikan child logger yang otomatis membawa field `service` di setiap
-baris log. Level diatur dengan env `LOG_LEVEL` (default `info`).
+Semua runtime memakai logger bersama `@rascal/shared/logger` (JSON
+terstruktur dengan field `service`): **pino** di runtime Node, dan emisi
+`console` berformat JSON identik di Cloudflare Workers (stream pino tidak
+tertangkap Worker logs). `createLogger("api" | "web" | "backoffice" | "db")`
+mengembalikan logger yang otomatis membawa field `service` di setiap baris
+log. Level diatur dengan env `LOG_LEVEL` (default `info`).
 
 - **API**: setiap request (method, path, status, durasi), login berhasil/gagal,
   akses admin tanpa token, dan error tak ter-handle.
@@ -200,11 +207,9 @@ opsional seperti `"deploy:api": "pnpm --filter api deploy"`.
 - Package internal (`@rascal/db`, `@rascal/shared`) di-consume sebagai source
   TypeScript langsung (tanpa build step) — `apps/web` meng-compile-nya via
   `transpilePackages`, `apps/api` via `tsx`.
-- `better-sqlite3` v13 membundel binary prebuilt per platform
-  (`prebuilds/linux-x64.node`) yang dimuat otomatis saat `require` — tidak
-  perlu `node-gyp rebuild`, sehingga tidak ada entri `onlyBuiltDependencies`
-  di `pnpm-workspace.yaml`. Jika suatu saat menambah dependensi native yang
-  benar-benar perlu build script, daftarkan di sana.
+- Database kini **D1 saja** (single client): tidak ada file SQLite lokal.
+  State D1 lokal tersimpan di `apps/api/.wrangler/` (di-gitignore). Reset
+  lokal: hapus direktori tersebut lalu jalankan `pnpm db:migrate && pnpm db:seed`.
 - Lint & format ditangani **Ultracite** (preset Biome `core` + `next` +
   `react`) dengan satu konfigurasi di `biome.jsonc` root — ESLint tidak
   dipakai lagi. Jalankan `pnpm lint` / `pnpm lint:fix` dari root.
