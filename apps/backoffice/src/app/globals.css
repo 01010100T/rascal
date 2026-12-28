@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+/* Design token sama dengan apps/web — bila kelak bertambah banyak, pertimbangkan
+   memindahkannya ke package bersama (mis. packages/ui). */
+@theme inline {
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-bebas);
+
+  --color-ink: #0a0908;
+  --color-coal: #171512;
+  --color-bone: #ece7e1;
+  --color-blood: #b91c1c;
+  --color-ember: #ef4444;
+}
+
+body {
+  color: var(--color-bone);
+  background: var(--color-ink);
+}
+
+/* biome-ignore lint/suspicious/useBaseline: ::selection didukung luas di browser modern */
+::selection {
+  color: var(--color-bone);
+  background: var(--color-blood);
+}

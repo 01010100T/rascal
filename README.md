@@ -9,6 +9,7 @@ terpusat via fitur **`catalog:`**.
 | Bagian            | Teknologi                                                                                                            |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`        | Next.js 16 (App Router), Tailwind CSS 4, React 19, R3F (`@react-three/fiber` + `three`), GSAP + ScrollTrigger, Lenis |
+| `apps/backoffice` | Next.js 16 (App Router), Tailwind CSS 4 — panel admin terpisah (port 3001)                                           |
 | `apps/api`        | Hono + `@hono/node-server`, dijalankan dengan `tsx`                                                                  |
 | `packages/db`     | Drizzle ORM + `better-sqlite3` (SQLite di `data/rascal.db`, WAL + `synchronous=NORMAL`), drizzle-kit untuk migrasi   |
 | `packages/shared` | Skema Zod & tipe DTO bersama, helper auth (scrypt + token HMAC), logger pino                                         |
@@ -19,13 +20,15 @@ terpusat via fitur **`catalog:`**.
 ```text
 rascal/
 ├── apps/
-│   ├── web/          # Next.js — landing page + backoffice (/backoffice)
+│   ├── web/          # Next.js — landing page situs utama (port 3000)
+│   ├── backoffice/   # Next.js — panel admin terpisah (port 3001)
 │   └── api/          # Hono REST API (port 4000)
 ├── packages/
 │   ├── db/           # @rascal/db — skema Drizzle, client, migrasi, seed
-│   └── shared/       # @rascal/shared — skema Zod, DTO, auth
+│   └── shared/       # @rascal/shared — skema Zod, DTO, auth, logger
 ├── data/             # rascal.db (di-gitignore)
-├── pnpm-workspace.yaml   # workspaces + catalog: + onlyBuiltDependencies
+├── pnpm-workspace.yaml   # workspaces + catalog:
+├── biome.jsonc           # konfigurasi Ultracite (Biome)
 ├── package.json
 ├── tsconfig.base.json
 └── .env.example
@@ -48,14 +51,15 @@ pnpm db:migrate      # membuat/migrasi data/rascal.db
 pnpm db:seed         # data contoh + akun backoffice (aman diulang)
 
 # 3. Jalankan aplikasi
+pnpm dev:web         # situs utama di http://localhost:3000
+pnpm dev:backoffice  # panel admin di http://localhost:3001
 pnpm dev:api         # REST API di http://localhost:4000
-pnpm dev:web         # website di http://localhost:3000
-# atau keduanya sekaligus:
+# atau ketiganya sekaligus:
 pnpm dev
 ```
 
-Buka http://localhost:3000 untuk situs, http://localhost:3000/backoffice
-untuk backoffice.
+Buka http://localhost:3000 untuk situs utama dan http://localhost:3001
+untuk backoffice (halaman login di http://localhost:3001/login).
 
 **Akun backoffice default (development):**
 
@@ -69,31 +73,34 @@ password: rascal123
 Salin `.env.example` ke `.env` di root. Semua variabel opsional saat
 development (ada default di kode):
 
-| Variabel       | Default                 | Keterangan                                                          |
-| -------------- | ----------------------- | ------------------------------------------------------------------- |
-| `AUTH_SECRET`  | `rascal-dev-secret`     | Secret HMAC token sesi backoffice — **wajib diganti di production** |
-| `DATABASE_URL` | `<root>/data/rascal.db` | Lokasi file SQLite                                                  |
-| `PORT`         | `4000`                  | Port REST API                                                       |
-| `LOG_LEVEL`    | `info`                  | Level log pino (`trace`/`debug`/`info`/`warn`/`error`/`fatal`)      |
+| Variabel                     | Default                 | Keterangan                                                          |
+| ---------------------------- | ----------------------- | ------------------------------------------------------------------- |
+| `AUTH_SECRET`                | `rascal-dev-secret`     | Secret HMAC token sesi backoffice — **wajib diganti di production** |
+| `DATABASE_URL`               | `<root>/data/rascal.db` | Lokasi file SQLite                                                  |
+| `PORT`                       | `4000`                  | Port REST API                                                       |
+| `LOG_LEVEL`                  | `info`                  | Level log pino (`trace`/`debug`/`info`/`warn`/`error`/`fatal`)      |
+| `NEXT_PUBLIC_SITE_URL`       | `http://localhost:3000` | URL situs utama — dipakai backoffice untuk link kembali ke situs    |
+| `NEXT_PUBLIC_BACKOFFICE_URL` | `http://localhost:3001` | URL backoffice — dipakai web untuk link ke panel admin              |
 
-`apps/web` memuat `.env` root via `loadEnvConfig` di `next.config.ts`;
-`apps/api` memuatnya via flag `--env-file-if-exists` pada `tsx`.
+`apps/web` dan `apps/backoffice` memuat `.env` root via `loadEnvConfig` di
+`next.config.ts`; `apps/api` memuatnya via flag `--env-file-if-exists` pada `tsx`.
 Variabel environment shell selalu menang atas file `.env`.
 Catatan fish: set variabel satu perintah dengan `env KEY=value pnpm dev:api`.
 
 ## Scripts (dari root)
 
-| Perintah                           | Fungsi                                       |
-| ---------------------------------- | -------------------------------------------- |
-| `pnpm dev` / `dev:web` / `dev:api` | Jalankan semua / web saja / api saja         |
-| `pnpm build`                       | Build seluruh workspace                      |
-| `pnpm typecheck`                   | `tsc --noEmit` di semua workspace            |
-| `pnpm lint`                        | Ultracite (Biome) check seluruh repo         |
-| `pnpm lint:fix`                    | Ultracite fix — auto-fix + format            |
-| `pnpm db:generate`                 | Generate file migrasi SQL dari skema Drizzle |
-| `pnpm db:migrate`                  | Jalankan migrasi ke `data/rascal.db`         |
-| `pnpm db:seed`                     | Isi data contoh (lewati jika sudah terisi)   |
-| `pnpm db:studio`                   | Buka Drizzle Studio untuk inspeksi DB        |
+| Perintah                                      | Fungsi                                       |
+| --------------------------------------------- | -------------------------------------------- |
+| `pnpm dev`                                    | Jalankan semua app secara paralel            |
+| `pnpm dev:web` / `dev:backoffice` / `dev:api` | Jalankan satu app saja                       |
+| `pnpm build`                                  | Build seluruh workspace                      |
+| `pnpm typecheck`                              | `tsc --noEmit` di semua workspace            |
+| `pnpm lint`                                   | Ultracite (Biome) check seluruh repo         |
+| `pnpm lint:fix`                               | Ultracite fix — auto-fix + format            |
+| `pnpm db:generate`                            | Generate file migrasi SQL dari skema Drizzle |
+| `pnpm db:migrate`                             | Jalankan migrasi ke `data/rascal.db`         |
+| `pnpm db:seed`                                | Isi data contoh (lewati jika sudah terisi)   |
+| `pnpm db:studio`                              | Buka Drizzle Studio untuk inspeksi DB        |
 
 ## REST API (ringkasan)
 
@@ -122,13 +129,14 @@ GET    /api/admin/testimonials      PATCH /api/admin/testimonials/:id
 ## Logging
 
 Semua runtime memakai **pino** (JSON terstruktur ke stdout) via modul bersama
-`@rascal/shared/logger`: `createLogger("api" | "web" | "db")` mengembalikan
-child logger yang otomatis membawa field `service` di setiap baris log. Level
-diatur dengan env `LOG_LEVEL` (default `info`).
+`@rascal/shared/logger`: `createLogger("api" | "web" | "backoffice" | "db")`
+mengembalikan child logger yang otomatis membawa field `service` di setiap
+baris log. Level diatur dengan env `LOG_LEVEL` (default `info`).
 
 - **API**: setiap request (method, path, status, durasi), login berhasil/gagal,
   akses admin tanpa token, dan error tak ter-handle.
-- **Web**: event server action — login backoffice berhasil/gagal, booking baru.
+- **Web**: booking baru dari formulir landing page.
+- **Backoffice**: login berhasil/gagal.
 - **DB**: hasil migrasi dan seed.
 
 ## Catatan monorepo

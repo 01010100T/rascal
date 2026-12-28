@@ -3,13 +3,16 @@ import { redirect } from "next/navigation";
 import { logoutAction } from "@/lib/actions";
 import { getSession } from "@/lib/auth";
 
+// URL situs utama (apps/web) — di production mis. https://rascal.tattoo
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
 const navItems = [
-  { href: "/backoffice", label: "Ringkasan" },
-  { href: "/backoffice/bookings", label: "Booking" },
-  { href: "/backoffice/artists", label: "Artist" },
-  { href: "/backoffice/services", label: "Layanan" },
-  { href: "/backoffice/portfolio", label: "Portfolio" },
-  { href: "/backoffice/testimonials", label: "Testimoni" },
+  { href: "/", label: "Ringkasan" },
+  { href: "/bookings", label: "Booking" },
+  { href: "/artists", label: "Artist" },
+  { href: "/services", label: "Layanan" },
+  { href: "/portfolio", label: "Portfolio" },
+  { href: "/testimonials", label: "Testimoni" },
 ];
 
 export default async function BackofficeLayout({
@@ -19,7 +22,7 @@ export default async function BackofficeLayout({
 }) {
   const session = await getSession();
   if (!session) {
-    redirect("/backoffice/login");
+    redirect("/login");
   }
 
   return (
@@ -57,12 +60,12 @@ export default async function BackofficeLayout({
               Keluar →
             </button>
           </form>
-          <Link
+          <a
             className="text-bone/50 hover:text-ember mt-2 inline-block text-sm transition"
-            href="/"
+            href={siteUrl}
           >
             ← Lihat situs
-          </Link>
+          </a>
         </div>
       </aside>
 

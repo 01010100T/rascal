@@ -5,6 +5,9 @@ import { getSession } from "@/lib/auth";
 
 export const metadata = { title: "Masuk Backoffice" };
 
+// URL situs utama (apps/web) — di production mis. https://rascal.tattoo
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
 export default async function LoginPage({
   searchParams,
 }: {
@@ -12,7 +15,7 @@ export default async function LoginPage({
 }) {
   const session = await getSession();
   if (session) {
-    redirect("/backoffice");
+    redirect("/");
   }
 
   const { error } = await searchParams;
@@ -61,7 +64,7 @@ export default async function LoginPage({
         </form>
 
         <p className="text-bone/40 mt-6 text-center text-xs">
-          <a className="hover:text-ember transition" href="/">
+          <a className="hover:text-ember transition" href={siteUrl}>
             ← Kembali ke situs
           </a>
         </p>

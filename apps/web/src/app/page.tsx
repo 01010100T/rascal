@@ -6,12 +6,15 @@ import {
   testimonials,
 } from "@rascal/db";
 import { desc, eq } from "drizzle-orm";
-import Link from "next/link";
 import { BookingForm } from "@/components/booking-form";
 import { HeroScene } from "@/components/hero-scene";
 
 // Konten diambil dari database pada setiap request.
 export const dynamic = "force-dynamic";
+
+// URL app backoffice (apps/backoffice) — di production mis. https://admin.rascal.tattoo
+const backofficeUrl =
+  process.env.NEXT_PUBLIC_BACKOFFICE_URL ?? "http://localhost:3001";
 
 const idr = new Intl.NumberFormat("id-ID", {
   style: "currency",
@@ -100,12 +103,12 @@ export default function HomePage() {
             <a className="hover:text-ember transition" href="#testimonials">
               Testimoni
             </a>
-            <Link
+            <a
               className="hover:border-ember hover:text-ember rounded-md border border-white/15 px-4 py-2 transition"
-              href="/backoffice"
+              href={backofficeUrl}
             >
               Backoffice
-            </Link>
+            </a>
           </nav>
         </div>
       </header>
@@ -371,9 +374,9 @@ export default function HomePage() {
             © {new Date().getFullYear()} Rascal Tattoo Studio. Semua karya
             dilindungi.
           </p>
-          <Link className="hover:text-ember transition" href="/backoffice">
+          <a className="hover:text-ember transition" href={backofficeUrl}>
             Backoffice →
-          </Link>
+          </a>
         </div>
       </footer>
     </>
