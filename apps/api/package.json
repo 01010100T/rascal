@@ -4,14 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "cf:deploy": "wrangler deploy",
-    "cf:dev": "wrangler dev",
-    "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
-    "start": "tsx --env-file-if-exists=../../.env src/index.ts",
+    "cf:gen": "wrangler types",
+    "db:generate": "pnpm --filter @rascal/db db:generate",
+    "db:migrate": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "db:seed": "pnpm --filter @rascal/db db:seed:gen && wrangler d1 execute DB --local --file=../../packages/db/.seed.sql",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@hono/node-server": "catalog:",
     "@rascal/db": "workspace:*",
     "@rascal/shared": "workspace:*",
     "drizzle-orm": "catalog:",
@@ -19,8 +21,8 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "catalog:",
     "@types/node": "catalog:",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "wrangler": "catalog:"
   }

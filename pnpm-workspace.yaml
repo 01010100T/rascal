@@ -11,15 +11,12 @@ catalog:
   tsx: ^4.23.16
   zod: ^4.6.7
 
-  # Database (SQLite via Drizzle ORM + better-sqlite3)
+  # Database (D1 via Drizzle ORM — client tunggal, dipakai hanya oleh apps/api)
   drizzle-orm: ^0.45.4
   drizzle-kit: ^0.31.11
-  better-sqlite3: ^13.2.0
-  "@types/better-sqlite3": ^9.6.0
 
-  # REST API (Hono)
+  # REST API (Hono di Cloudflare Workers)
   hono: ^5.0.6
-  "@hono/node-server": ^2.2.0
 
   # Web (Next.js App Router)
   next: ^16.5.3
@@ -43,8 +40,9 @@ catalog:
   ultracite: ^8.4.2
   "@biomejs/biome": ^2.6.12
 
-  # Cloudflare (persiapan deploy — lihat section "Persiapan Cloudflare" di README)
+  # Cloudflare (deploy — lihat section "Persiapan Cloudflare" di README)
   wrangler: ^4.177.0
+  "@cloudflare/workers-types": ^5.20261223.1
 
   # Logging
   pino: ^10.4.0

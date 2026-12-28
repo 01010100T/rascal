@@ -102,6 +102,7 @@ export const createPortfolioItemSchema = z.object({
     z.string().trim().max(500).optional()
   ),
   style: z.string().trim().max(100).default(""),
+  featured: z.boolean().default(false),
 });
 export type CreatePortfolioItemInput = z.infer<
   typeof createPortfolioItemSchema
@@ -154,3 +155,76 @@ export const updateTestimonialSchema = z.object({
   approved: z.boolean(),
 });
 export type UpdateTestimonialInput = z.infer<typeof updateTestimonialSchema>;
+
+// ---------------------------------------------------------------------------
+// DTO response API — dikonsumsi apps/web & apps/backoffice via HTTP
+// (bukan via import @rascal/db). Timestamp berupa string ISO hasil JSON.
+// ---------------------------------------------------------------------------
+
+export interface ArtistDTO {
+  active: boolean;
+  avatarUrl: string | null;
+  bio: string;
+  createdAt: string;
+  id: number;
+  instagram: string | null;
+  name: string;
+  slug: string;
+  specialty: string;
+  updatedAt: string;
+}
+
+export interface ServiceDTO {
+  active: boolean;
+  createdAt: string;
+  description: string;
+  durationMinutes: number | null;
+  id: number;
+  name: string;
+  priceMax: number;
+  priceMin: number;
+  slug: string;
+  updatedAt: string;
+}
+
+export interface PortfolioItemDTO {
+  artistId: number;
+  artistName: string | null;
+  createdAt: string;
+  description: string;
+  featured: boolean;
+  id: number;
+  imageUrl: string | null;
+  style: string;
+  title: string;
+  updatedAt: string;
+}
+
+export interface TestimonialDTO {
+  approved: boolean;
+  clientName: string;
+  content: string;
+  createdAt: string;
+  id: number;
+  rating: number;
+  updatedAt: string;
+}
+
+export interface BookingDTO {
+  artistId: number | null;
+  createdAt: string;
+  customerEmail: string;
+  customerName: string;
+  customerPhone: string;
+  id: number;
+  idea: string;
+  preferredDate: string | null;
+  serviceId: number | null;
+  status: BookingStatus;
+  updatedAt: string;
+}
+
+export interface LoginResponseDTO {
+  token: string;
+  user: { id: number; name: string; email: string; role: string };
+}

@@ -1,10 +1,4 @@
-import { serve } from "@hono/node-server";
-import { dbPath } from "@rascal/db";
-import { app } from "./app";
-import { logger } from "./logging";
-
-const port = Number(process.env.PORT ?? 4000);
-
-serve({ fetch: app.fetch, port }, (info) => {
-  logger.info({ port: info.port, dbPath }, "Rascal API siap");
-});
+// Entry Cloudflare Workers — instance Hono sekaligus fetch handler.
+// Lokal: `pnpm dev` menjalankan `wrangler dev` di http://localhost:8787
+// dengan D1 lokal (miniflare). Deploy: `pnpm deploy`.
+export { app as default } from "./app";

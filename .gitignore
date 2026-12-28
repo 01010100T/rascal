@@ -11,9 +11,6 @@ build/
 # production
 dist/
 
-# database SQLite lokal (termasuk file WAL/SHM/journal)
-data/*.db*
-
 # env files (hanya .env.example yang di-commit)
 .env*
 !.env.example
@@ -37,3 +34,7 @@ next-env.d.ts
 .dev.vars
 .wrangler/
 .open-next/
+worker-configuration.d.ts
+
+# generated
+packages/db/.seed.sql

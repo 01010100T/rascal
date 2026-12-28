@@ -2,27 +2,21 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "rascal-web",
   // Output build OpenNext — dihasilkan oleh `opennextjs-cloudflare build`.
-  // Paket @opennextjs/cloudflare belum dipasang; lihat README section
-  // "Persiapan Cloudflare" untuk prasyaratnya.
+  // Paket @opennextjs/cloudflare belum dipasang (Fase 3); lihat README.
   "main": ".open-next/worker.js",
-  "compatibility_date": "2026-11-16",
+  "compatibility_date": "2026-12-28",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "rascal",
-      // Isi dengan database_id hasil `wrangler d1 create rascal`
-      "database_id": "PASTE_DATABASE_ID_DI_SINI",
-      "migrations_dir": "../../packages/db/drizzle"
-    }
-  ],
-  // R2 tidak di-bind di app ini: gambar portfolio disajikan via URL publik
-  // bucket (r2.dev / custom domain), bukan lewat Worker. Jika kelak butuh
-  // signed URL, tambahkan binding r2_buckets seperti di apps/backoffice.
+  "vars": {
+    // URL API production — isi setelah API di-deploy (`pnpm deploy` di apps/api).
+    // App ini TIDAK punya binding D1/R2: semua data lewat HTTP ke API
+    // (API adalah satu-satunya pemilik D1 & R2).
+    // Lokal di-override via API_URL di root .env (http://localhost:8787).
+    "API_URL": "https://rascal-api.GANTI_SUBDOMAIN.workers.dev"
+  },
   "observability": {
     "enabled": true
   }

@@ -1,3 +1,4 @@
-export { db, dbPath, sqlite } from "./client";
+export type { Db } from "./client";
+export { createDb } from "./client";
 export * from "./schema";
 export { uniqueArtistSlug, uniqueServiceSlug } from "./slug";

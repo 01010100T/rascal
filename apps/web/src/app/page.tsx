@@ -1,15 +1,14 @@
-import {
-  artists,
-  db,
-  portfolioItems,
-  services,
-  testimonials,
-} from "@rascal/db";
-import { desc, eq } from "drizzle-orm";
+import type {
+  ArtistDTO,
+  PortfolioItemDTO,
+  ServiceDTO,
+  TestimonialDTO,
+} from "@rascal/shared";
 import { BookingForm } from "@/components/booking-form";
 import { HeroScene } from "@/components/hero-scene";
+import { apiFetch } from "@/lib/api";
 
-// Konten diambil dari database pada setiap request.
+// Konten diambil dari REST API pada setiap request.
 export const dynamic = "force-dynamic";
 
 // URL app backoffice (apps/backoffice) — di production mis. https://admin.rascal.tattoo
@@ -53,34 +52,14 @@ function SectionHeading({ kicker, title }: { kicker: string; title: string }) {
   );
 }
 
-export default function HomePage() {
-  const artistRows = db
-    .select()
-    .from(artists)
-    .where(eq(artists.active, true))
-    .orderBy(artists.name)
-    .all();
-
-  const serviceRows = db
-    .select()
-    .from(services)
-    .where(eq(services.active, true))
-    .orderBy(services.priceMin)
-    .all();
-
-  const portfolioRows = db
-    .select({ item: portfolioItems, artistName: artists.name })
-    .from(portfolioItems)
-    .leftJoin(artists, eq(portfolioItems.artistId, artists.id))
-    .orderBy(desc(portfolioItems.id))
-    .all();
-
-  const testimonialRows = db
-    .select()
-    .from(testimonials)
-    .where(eq(testimonials.approved, true))
-    .orderBy(desc(testimonials.id))
-    .all();
+export default async function HomePage() {
+  const [artistRows, serviceRows, portfolioRows, testimonialRows] =
+    await Promise.all([
+      apiFetch<ArtistDTO[]>("/api/artists"),
+      apiFetch<ServiceDTO[]>("/api/services"),
+      apiFetch<PortfolioItemDTO[]>("/api/portfolio"),
+      apiFetch<TestimonialDTO[]>("/api/testimonials"),
+    ]);
 
   return (
     <>
@@ -249,7 +228,7 @@ export default function HomePage() {
       >
         <SectionHeading kicker="Karya Terpilih" title="PORTFOLIO" />
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {portfolioRows.map(({ item, artistName }, index) => (
+          {portfolioRows.map((item, index) => (
             <figure
               className="group relative overflow-hidden rounded-lg border border-white/10"
               data-reveal
@@ -278,7 +257,7 @@ export default function HomePage() {
                   <h3 className="font-display text-2xl tracking-wide">
                     {item.title}
                   </h3>
-                  <p className="text-bone/60 text-sm">oleh {artistName}</p>
+                  <p className="text-bone/60 text-sm">oleh {item.artistName}</p>
                 </figcaption>
               </div>
             </figure>

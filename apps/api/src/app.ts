@@ -2,7 +2,7 @@ import {
   adminUsers,
   artists,
   bookings,
-  db,
+  createDb,
   portfolioItems,
   services,
   testimonials,
@@ -21,7 +21,7 @@ import {
 } from "@rascal/shared";
 import { signToken, verifyPassword } from "@rascal/shared/auth";
 import type { SQL } from "drizzle-orm";
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns } from "drizzle-orm";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -30,7 +30,12 @@ import type { AppVariables } from "./auth";
 import { requireAdmin } from "./auth";
 import { logger, requestLogger } from "./logging";
 
-const app = new Hono<{ Variables: AppVariables }>();
+export interface Bindings {
+  DB: D1Database;
+  R2: R2Bucket;
+}
+
+const app = new Hono<{ Bindings: Bindings; Variables: AppVariables }>();
 
 app.use(
   "*",
@@ -41,6 +46,13 @@ app.use(
 );
 
 app.use("*", requestLogger);
+
+// Client D1 dibuat per request dari binding environment Worker.
+// Lokal, binding ini diemulasi miniflare via `wrangler dev`.
+app.use("*", async (c, next) => {
+  c.set("db", createDb(c.env.DB));
+  await next();
+});
 
 // ---------------------------------------------------------------------------
 // Helper
@@ -84,8 +96,9 @@ function numericId(raw: string): number | null {
 
 app.get("/health", (c) => c.json({ ok: true, service: "rascal-api" }));
 
-app.get("/api/artists", (c) => {
-  const rows = db
+app.get("/api/artists", async (c) => {
+  const db = c.get("db");
+  const rows = await db
     .select()
     .from(artists)
     .where(eq(artists.active, true))
@@ -94,8 +107,9 @@ app.get("/api/artists", (c) => {
   return c.json(rows);
 });
 
-app.get("/api/artists/:slug", (c) => {
-  const artist = db
+app.get("/api/artists/:slug", async (c) => {
+  const db = c.get("db");
+  const artist = await db
     .select()
     .from(artists)
     .where(eq(artists.slug, c.req.param("slug")))
@@ -104,7 +118,7 @@ app.get("/api/artists/:slug", (c) => {
     return c.json({ error: "Artist tidak ditemukan" }, 404);
   }
 
-  const works = db
+  const works = await db
     .select()
     .from(portfolioItems)
     .where(eq(portfolioItems.artistId, artist.id))
@@ -113,8 +127,9 @@ app.get("/api/artists/:slug", (c) => {
   return c.json({ ...artist, portfolioItems: works });
 });
 
-app.get("/api/services", (c) => {
-  const rows = db
+app.get("/api/services", async (c) => {
+  const db = c.get("db");
+  const rows = await db
     .select()
     .from(services)
     .where(eq(services.active, true))
@@ -123,7 +138,8 @@ app.get("/api/services", (c) => {
   return c.json(rows);
 });
 
-app.get("/api/portfolio", (c) => {
+app.get("/api/portfolio", async (c) => {
+  const db = c.get("db");
   const conditions: SQL[] = [];
   const featured = c.req.query("featured");
   if (featured === "1" || featured === "true") {
@@ -133,17 +149,22 @@ app.get("/api/portfolio", (c) => {
   if (Number.isInteger(artistId) && artistId > 0) {
     conditions.push(eq(portfolioItems.artistId, artistId));
   }
-  const rows = db
-    .select()
+  const rows = await db
+    .select({
+      ...getTableColumns(portfolioItems),
+      artistName: artists.name,
+    })
     .from(portfolioItems)
+    .leftJoin(artists, eq(portfolioItems.artistId, artists.id))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(portfolioItems.id))
     .all();
   return c.json(rows);
 });
 
-app.get("/api/testimonials", (c) => {
-  const rows = db
+app.get("/api/testimonials", async (c) => {
+  const db = c.get("db");
+  const rows = await db
     .select()
     .from(testimonials)
     .where(eq(testimonials.approved, true))
@@ -157,8 +178,9 @@ app.post("/api/bookings", async (c) => {
   if (result instanceof Response) {
     return result;
   }
+  const db = c.get("db");
 
-  const created = db
+  const created = await db
     .insert(bookings)
     .values({
       customerName: result.customerName,
@@ -179,8 +201,9 @@ app.post("/api/testimonials", async (c) => {
   if (result instanceof Response) {
     return result;
   }
+  const db = c.get("db");
 
-  const created = db
+  const created = await db
     .insert(testimonials)
     .values({
       clientName: result.clientName,
@@ -203,8 +226,9 @@ app.post("/api/auth/login", async (c) => {
   if (result instanceof Response) {
     return result;
   }
+  const db = c.get("db");
 
-  const user = db
+  const user = await db
     .select()
     .from(adminUsers)
     .where(eq(adminUsers.email, result.email))
@@ -214,11 +238,20 @@ app.post("/api/auth/login", async (c) => {
     return c.json({ error: "Email atau password salah" }, 401);
   }
 
-  const token = signToken({ sub: user.id, email: user.email, role: user.role });
+  const token = signToken({
+    sub: user.id,
+    email: user.email,
+    role: user.role,
+  });
   logger.info({ userId: user.id, email: user.email }, "login berhasil");
   return c.json({
     token,
-    user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    },
   });
 });
 
@@ -228,42 +261,59 @@ app.post("/api/auth/login", async (c) => {
 
 app.use("/api/admin/*", requireAdmin);
 
-app.get("/api/admin/overview", (c) => {
-  const total = (
+app.get("/api/admin/overview", async (c) => {
+  const db = c.get("db");
+  const total = async (
     table:
       | typeof bookings
       | typeof artists
       | typeof services
       | typeof portfolioItems
       | typeof testimonials
-  ) => db.select({ value: count() }).from(table).get()?.value ?? 0;
+  ) => (await db.select({ value: count() }).from(table).get())?.value ?? 0;
 
-  const byStatus = db
+  const [
+    bookingCount,
+    artistCount,
+    serviceCount,
+    portfolioCount,
+    testimonialCount,
+  ] = await Promise.all([
+    total(bookings),
+    total(artists),
+    total(services),
+    total(portfolioItems),
+    total(testimonials),
+  ]);
+
+  const pendingRow = await db
+    .select({ value: count() })
+    .from(testimonials)
+    .where(eq(testimonials.approved, false))
+    .get();
+
+  const byStatus = await db
     .select({ status: bookings.status, value: count() })
     .from(bookings)
     .groupBy(bookings.status)
     .all();
 
   return c.json({
-    bookings: total(bookings),
-    artists: total(artists),
-    services: total(services),
-    portfolioItems: total(portfolioItems),
-    testimonials: total(testimonials),
-    pendingTestimonials:
-      db
-        .select({ value: count() })
-        .from(testimonials)
-        .where(eq(testimonials.approved, false))
-        .get()?.value ?? 0,
+    bookings: bookingCount,
+    artists: artistCount,
+    services: serviceCount,
+    portfolioItems: portfolioCount,
+    testimonials: testimonialCount,
+    pendingTestimonials: pendingRow?.value ?? 0,
     bookingsByStatus: Object.fromEntries(
       byStatus.map((row) => [row.status, row.value])
     ),
   });
 });
 
-app.get("/api/admin/bookings", (c) => {
-  const rows = db
+app.get("/api/admin/bookings", async (c) => {
+  const db = c.get("db");
+  const rows = await db
     .select({
       booking: bookings,
       artistName: artists.name,
@@ -287,8 +337,9 @@ app.patch("/api/admin/bookings/:id", async (c) => {
   if (result instanceof Response) {
     return result;
   }
+  const db = c.get("db");
 
-  const updated = db
+  const updated = await db
     .update(bookings)
     .set({ status: result.status, updatedAt: new Date() })
     .where(eq(bookings.id, id))
@@ -300,8 +351,9 @@ app.patch("/api/admin/bookings/:id", async (c) => {
   return c.json(updated);
 });
 
-app.get("/api/admin/artists", (c) => {
-  const rows = db.select().from(artists).orderBy(artists.name).all();
+app.get("/api/admin/artists", async (c) => {
+  const db = c.get("db");
+  const rows = await db.select().from(artists).orderBy(artists.name).all();
   return c.json(rows);
 });
 
@@ -310,12 +362,13 @@ app.post("/api/admin/artists", async (c) => {
   if (result instanceof Response) {
     return result;
   }
+  const db = c.get("db");
 
-  const created = db
+  const created = await db
     .insert(artists)
     .values({
       name: result.name,
-      slug: uniqueArtistSlug(result.name),
+      slug: await uniqueArtistSlug(db, result.name),
       specialty: result.specialty,
       bio: result.bio,
       instagram: result.instagram ?? null,
@@ -326,8 +379,13 @@ app.post("/api/admin/artists", async (c) => {
   return c.json(created, 201);
 });
 
-app.get("/api/admin/services", (c) => {
-  const rows = db.select().from(services).orderBy(services.priceMin).all();
+app.get("/api/admin/services", async (c) => {
+  const db = c.get("db");
+  const rows = await db
+    .select()
+    .from(services)
+    .orderBy(services.priceMin)
+    .all();
   return c.json(rows);
 });
 
@@ -336,12 +394,13 @@ app.post("/api/admin/services", async (c) => {
   if (result instanceof Response) {
     return result;
   }
+  const db = c.get("db");
 
-  const created = db
+  const created = await db
     .insert(services)
     .values({
       name: result.name,
-      slug: uniqueServiceSlug(result.name),
+      slug: await uniqueServiceSlug(db, result.name),
       description: result.description,
       priceMin: result.priceMin,
       priceMax: result.priceMax,
@@ -352,8 +411,9 @@ app.post("/api/admin/services", async (c) => {
   return c.json(created, 201);
 });
 
-app.get("/api/admin/portfolio", (c) => {
-  const rows = db
+app.get("/api/admin/portfolio", async (c) => {
+  const db = c.get("db");
+  const rows = await db
     .select({
       item: portfolioItems,
       artistName: artists.name,
@@ -370,8 +430,9 @@ app.post("/api/admin/portfolio", async (c) => {
   if (result instanceof Response) {
     return result;
   }
+  const db = c.get("db");
 
-  const artist = db
+  const artist = await db
     .select({ id: artists.id })
     .from(artists)
     .where(eq(artists.id, result.artistId))
@@ -380,7 +441,7 @@ app.post("/api/admin/portfolio", async (c) => {
     return c.json({ error: "Artist tidak ditemukan" }, 400);
   }
 
-  const created = db
+  const created = await db
     .insert(portfolioItems)
     .values({
       artistId: result.artistId,
@@ -388,14 +449,16 @@ app.post("/api/admin/portfolio", async (c) => {
       description: result.description,
       imageUrl: result.imageUrl ?? null,
       style: result.style,
+      featured: result.featured,
     })
     .returning()
     .get();
   return c.json(created, 201);
 });
 
-app.get("/api/admin/testimonials", (c) => {
-  const rows = db
+app.get("/api/admin/testimonials", async (c) => {
+  const db = c.get("db");
+  const rows = await db
     .select()
     .from(testimonials)
     .orderBy(desc(testimonials.id))
@@ -413,8 +476,9 @@ app.patch("/api/admin/testimonials/:id", async (c) => {
   if (result instanceof Response) {
     return result;
   }
+  const db = c.get("db");
 
-  const updated = db
+  const updated = await db
     .update(testimonials)
     .set({ approved: result.approved, updatedAt: new Date() })
     .where(eq(testimonials.id, id))
@@ -426,13 +490,14 @@ app.patch("/api/admin/testimonials/:id", async (c) => {
   return c.json(updated);
 });
 
-app.delete("/api/admin/testimonials/:id", (c) => {
+app.delete("/api/admin/testimonials/:id", async (c) => {
   const id = numericId(c.req.param("id"));
   if (!id) {
     return c.json({ error: "ID tidak valid" }, 400);
   }
+  const db = c.get("db");
 
-  const deleted = db
+  const deleted = await db
     .delete(testimonials)
     .where(eq(testimonials.id, id))
     .returning()

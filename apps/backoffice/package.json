@@ -11,10 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@rascal/db": "workspace:*",
     "@rascal/shared": "workspace:*",
-    "better-sqlite3": "catalog:",
-    "drizzle-orm": "catalog:",
     "next": "catalog:",
     "pino": "catalog:",
     "react": "catalog:",

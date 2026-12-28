@@ -1,16 +1,6 @@
 "use server";
 
-import {
-  adminUsers,
-  artists,
-  bookings,
-  db,
-  portfolioItems,
-  services,
-  testimonials,
-  uniqueArtistSlug,
-  uniqueServiceSlug,
-} from "@rascal/db";
+import type { BookingDTO, LoginResponseDTO } from "@rascal/shared";
 import {
   createArtistSchema,
   createPortfolioItemSchema,
@@ -18,18 +8,18 @@ import {
   loginSchema,
   updateBookingStatusSchema,
 } from "@rascal/shared";
-import { signToken, verifyPassword } from "@rascal/shared/auth";
 import { createLogger } from "@rascal/shared/logger";
-import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { apiFetch, apiLogin } from "./api";
 import { SESSION_COOKIE } from "./auth";
 
-// Catatan: app ini terpisah dari apps/web (landing page). revalidatePath hanya
-// berlaku di dalam app ini — landing page web di-render per-request
-// (force-dynamic) sehingga selalu membaca data terbaru dari database tanpa
-// perlu invalidasi lintas app.
+// Catatan: app ini tidak menyentuh database langsung — semua data lewat REST
+// API (apps/api) dengan token Bearer dari cookie sesi. Token diterbitkan API
+// dan diverifikasi lokal via HMAC secret bersama (AUTH_SECRET dari root .env).
+// revalidatePath hanya berlaku di dalam app ini; landing page web di-render
+// per-request (force-dynamic) sehingga selalu membaca data terbaru via API.
 const logger = createLogger("backoffice");
 
 // ---------------------------------------------------------------------------
@@ -45,23 +35,23 @@ export async function loginAction(formData: FormData): Promise<void> {
     redirect("/login?error=1");
   }
 
-  const user = db
-    .select()
-    .from(adminUsers)
-    .where(eq(adminUsers.email, parsed.data.email))
-    .get();
-  if (!(user && verifyPassword(parsed.data.password, user.passwordHash))) {
-    logger.warn({ email: parsed.data.email }, "login backoffice gagal");
+  let result: LoginResponseDTO;
+  try {
+    result = await apiLogin(parsed.data.email, parsed.data.password);
+  } catch (err) {
+    logger.warn(
+      { email: parsed.data.email, err: String(err) },
+      "login backoffice gagal"
+    );
     redirect("/login?error=1");
   }
 
-  const token = signToken({ sub: user.id, email: user.email, role: user.role });
   logger.info(
-    { userId: user.id, email: user.email },
+    { userId: result.user.id, email: result.user.email },
     "login backoffice berhasil"
   );
   const store = await cookies();
-  store.set(SESSION_COOKIE, token, {
+  store.set(SESSION_COOKIE, result.token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -92,10 +82,14 @@ export async function updateBookingStatusAction(
     redirect("/bookings?error=1");
   }
 
-  db.update(bookings)
-    .set({ status: parsed.data.status, updatedAt: new Date() })
-    .where(eq(bookings.id, id))
-    .run();
+  try {
+    await apiFetch<BookingDTO>(`/api/admin/bookings/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(parsed.data),
+    });
+  } catch {
+    redirect("/bookings?error=1");
+  }
 
   revalidatePath("/bookings");
   revalidatePath("/");
@@ -118,16 +112,14 @@ export async function createArtistAction(formData: FormData): Promise<void> {
     redirect("/artists?error=1");
   }
 
-  db.insert(artists)
-    .values({
-      name: parsed.data.name,
-      slug: uniqueArtistSlug(parsed.data.name),
-      specialty: parsed.data.specialty,
-      bio: parsed.data.bio,
-      instagram: parsed.data.instagram ?? null,
-      avatarUrl: parsed.data.avatarUrl ?? null,
-    })
-    .run();
+  try {
+    await apiFetch("/api/admin/artists", {
+      method: "POST",
+      body: JSON.stringify(parsed.data),
+    });
+  } catch {
+    redirect("/artists?error=1");
+  }
 
   revalidatePath("/artists");
   revalidatePath("/");
@@ -150,16 +142,14 @@ export async function createServiceAction(formData: FormData): Promise<void> {
     redirect("/services?error=1");
   }
 
-  db.insert(services)
-    .values({
-      name: parsed.data.name,
-      slug: uniqueServiceSlug(parsed.data.name),
-      description: parsed.data.description,
-      priceMin: parsed.data.priceMin,
-      priceMax: parsed.data.priceMax,
-      durationMinutes: parsed.data.durationMinutes ?? null,
-    })
-    .run();
+  try {
+    await apiFetch("/api/admin/services", {
+      method: "POST",
+      body: JSON.stringify(parsed.data),
+    });
+  } catch {
+    redirect("/services?error=1");
+  }
 
   revalidatePath("/services");
   revalidatePath("/");
@@ -179,21 +169,20 @@ export async function createPortfolioItemAction(
     description: formData.get("description"),
     imageUrl: formData.get("imageUrl"),
     style: formData.get("style"),
+    featured: formData.get("featured") === "on",
   });
   if (!parsed.success) {
     redirect("/portfolio?error=1");
   }
 
-  db.insert(portfolioItems)
-    .values({
-      artistId: parsed.data.artistId,
-      title: parsed.data.title,
-      description: parsed.data.description,
-      imageUrl: parsed.data.imageUrl ?? null,
-      style: parsed.data.style,
-      featured: formData.get("featured") === "on",
-    })
-    .run();
+  try {
+    await apiFetch("/api/admin/portfolio", {
+      method: "POST",
+      body: JSON.stringify(parsed.data),
+    });
+  } catch {
+    redirect("/portfolio?error=1");
+  }
 
   revalidatePath("/portfolio");
   revalidatePath("/");
@@ -210,10 +199,14 @@ export async function setTestimonialApprovalAction(
 ): Promise<void> {
   const approved = formData.get("approved") === "true";
 
-  db.update(testimonials)
-    .set({ approved, updatedAt: new Date() })
-    .where(eq(testimonials.id, id))
-    .run();
+  try {
+    await apiFetch(`/api/admin/testimonials/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ approved }),
+    });
+  } catch {
+    redirect("/testimonials?error=1");
+  }
 
   revalidatePath("/testimonials");
   revalidatePath("/");
@@ -221,7 +214,13 @@ export async function setTestimonialApprovalAction(
 }
 
 export async function deleteTestimonialAction(id: number): Promise<void> {
-  db.delete(testimonials).where(eq(testimonials.id, id)).run();
+  try {
+    await apiFetch<{ ok: boolean }>(`/api/admin/testimonials/${id}`, {
+      method: "DELETE",
+    });
+  } catch {
+    redirect("/testimonials?error=1");
+  }
 
   revalidatePath("/testimonials");
   revalidatePath("/");

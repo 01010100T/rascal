@@ -1,9 +1,11 @@
+import type { Db } from "@rascal/db";
 import type { TokenPayload } from "@rascal/shared/auth";
 import { verifyToken } from "@rascal/shared/auth";
 import { createMiddleware } from "hono/factory";
 import { logUnauthorized } from "./logging";
 
 export interface AppVariables {
+  db: Db;
   user: TokenPayload;
 }
 

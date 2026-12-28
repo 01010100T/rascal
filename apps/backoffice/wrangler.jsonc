@@ -2,31 +2,21 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "rascal-backoffice",
   // Output build OpenNext — dihasilkan oleh `opennextjs-cloudflare build`.
-  // Paket @opennextjs/cloudflare belum dipasang; lihat README section
-  // "Persiapan Cloudflare" untuk prasyaratnya.
+  // Paket @opennextjs/cloudflare belum dipasang (Fase 3); lihat README.
   "main": ".open-next/worker.js",
-  "compatibility_date": "2026-11-16",
+  "compatibility_date": "2026-12-28",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "rascal",
-      // Isi dengan database_id hasil `wrangler d1 create rascal`
-      "database_id": "PASTE_DATABASE_ID_DI_SINI",
-      "migrations_dir": "../../packages/db/drizzle"
-    }
-  ],
-  // Binding R2 untuk fitur upload gambar dari panel admin (mis. foto portfolio).
-  "r2_buckets": [
-    {
-      "binding": "IMAGES",
-      "bucket_name": "rascal-images"
-    }
-  ],
+  "vars": {
+    // URL API production — isi setelah API di-deploy (`pnpm deploy` di apps/api).
+    // App ini TIDAK punya binding D1/R2: semua data (termasuk upload gambar
+    // nanti) lewat HTTP ke API, yang menjadi satu-satunya pemilik D1 & R2.
+    // Lokal di-override via API_URL di root .env (http://localhost:8787).
+    "API_URL": "https://rascal-api.GANTI_SUBDOMAIN.workers.dev"
+  },
   "observability": {
     "enabled": true
   }

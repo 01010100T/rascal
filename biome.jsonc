@@ -28,21 +28,6 @@
           }
         }
       }
-    },
-    {
-      // Server action Next.js wajib async, tapi driver better-sqlite3
-      // sinkron sehingga tubuh fungsi tidak selalu punya await.
-      "includes": [
-        "apps/web/src/lib/actions.ts",
-        "apps/backoffice/src/lib/actions.ts"
-      ],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "useAwait": "off"
-          }
-        }
-      }
     }
   ]
 }

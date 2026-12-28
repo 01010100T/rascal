@@ -1,13 +1,12 @@
 "use server";
 
-import { bookings, db } from "@rascal/db";
 import { createBookingSchema } from "@rascal/shared";
 import { createLogger } from "@rascal/shared/logger";
+import { apiFetch } from "@/lib/api";
 
-// Catatan: backoffice kini app terpisah (apps/backoffice) — revalidatePath di
-// app ini tidak dapat meng-invalidasi halaman app lain. Halaman backoffice
-// di-render dinamis (membaca cookie sesi) sehingga selalu menampilkan data
-// terbaru dari database tanpa invalidasi lintas app.
+// Catatan: data kini lewat REST API (apps/api) — app ini tidak lagi menyentuh
+// database langsung. API_URL di-set via env (default lokal http://localhost:8787,
+// wrangler dev).
 const logger = createLogger("web");
 
 export async function createBookingAction(
@@ -20,22 +19,19 @@ export async function createBookingAction(
       error: parsed.error.issues[0]?.message ?? "Data tidak valid",
     };
   }
-  const { data } = parsed;
 
-  const created = db
-    .insert(bookings)
-    .values({
-      customerName: data.customerName,
-      customerEmail: data.customerEmail,
-      customerPhone: data.customerPhone,
-      artistId: data.artistId ?? null,
-      serviceId: data.serviceId ?? null,
-      preferredDate: data.preferredDate ?? null,
-      idea: data.idea,
-    })
-    .returning()
-    .get();
-
-  logger.info({ bookingId: created.id }, "booking baru masuk");
-  return { ok: true };
+  try {
+    const created = await apiFetch<{ id: number }>("/api/bookings", {
+      method: "POST",
+      body: JSON.stringify(parsed.data),
+    });
+    logger.info({ bookingId: created.id }, "booking baru masuk");
+    return { ok: true };
+  } catch (err) {
+    logger.warn({ err: String(err) }, "booking gagal");
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Gagal mengirim booking",
+    };
+  }
 }

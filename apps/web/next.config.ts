@@ -9,10 +9,11 @@ loadEnvConfig(path.resolve(process.cwd(), "../.."));
 
 const nextConfig: NextConfig = {
   // Package internal di-consume sebagai source TypeScript langsung.
-  transpilePackages: ["@rascal/shared", "@rascal/db"],
-  // Modul native & package Node tidak boleh di-bundle; di-require apa adanya
-  // saat runtime (pino menulis langsung ke stdout via sonic-boom).
-  serverExternalPackages: ["better-sqlite3", "pino"],
+  // App ini hanya memakai @rascal/shared (skema & DTO) — data lewat REST API.
+  transpilePackages: ["@rascal/shared"],
+  // Package Node tidak boleh di-bundle; di-require apa adanya saat runtime
+  // (pino menulis langsung ke stdout via sonic-boom).
+  serverExternalPackages: ["pino"],
 };
 
 export default nextConfig;
