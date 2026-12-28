@@ -139,6 +139,56 @@ baris log. Level diatur dengan env `LOG_LEVEL` (default `info`).
 - **Backoffice**: login berhasil/gagal.
 - **DB**: hasil migrasi dan seed.
 
+## Persiapan Cloudflare
+
+Setiap app sudah memiliki konfigurasi Wrangler sendiri (`wrangler.jsonc` di
+direktori app) dengan binding **D1** (database) dan **R2** (penyimpanan gambar
+untuk fitur upload nanti):
+
+| App               | Config                                    | Binding                                            |
+| ----------------- | ----------------------------------------- | -------------------------------------------------- |
+| `apps/api`        | `wrangler.jsonc` → `src/worker.ts`        | D1 (`DB`), R2 (`IMAGES`)                           |
+| `apps/web`        | `wrangler.jsonc` → `.open-next/worker.js` | D1 (`DB`) — gambar disajikan via URL publik bucket |
+| `apps/backoffice` | `wrangler.jsonc` → `.open-next/worker.js` | D1 (`DB`), R2 (`IMAGES` — upload dari panel admin) |
+
+Ketiganya menunjuk ke **satu database D1 yang sama** (`rascal`) dan satu bucket
+R2 (`rascal-images`). Script per app: `cf:dev` (`wrangler dev`) dan `cf:deploy`
+(`wrangler deploy`) — jalankan dari direktori app atau via
+`pnpm --filter <app> cf:dev`. Login akun: `pnpm wrangler login` dari root.
+
+### Mengisi placeholder
+
+1. `pnpm wrangler login`
+2. `pnpm wrangler d1 create rascal` → salin `database_id` ke ketiga
+   `wrangler.jsonc` (ganti `PASTE_DATABASE_ID_DI_SINI`)
+3. `pnpm wrangler r2 bucket create rascal-images`
+4. Untuk `wrangler dev` lokal, buat `.dev.vars` di tiap app berisi
+   `AUTH_SECRET=...` (file ini sudah di-gitignore bersama `.wrangler/` dan
+   `.open-next/`)
+
+### Prasyarat kode yang masih pending
+
+Config di atas adalah **template** — deploy belum bisa jalan sampai refactor
+berikut selesai:
+
+1. **Dual client database (D1).** better-sqlite3 adalah modul native yang tidak
+   bisa jalan di Workers. Rencana: semua call site query diubah memakai `await`
+   (aman untuk driver sync maupun async), lalu client dipilih via env — lokal
+   tetap better-sqlite3, production D1.
+2. **OpenNext untuk app Next.js** (`apps/web`, `apps/backoffice`): pasang
+   `@opennextjs/cloudflare`, tambah `open-next.config.ts`; build-nya
+   menghasilkan `.open-next/` yang ditunjuk `main`/`assets` di config. Kedua
+   app bersifat dinamis (SSR + server actions) sehingga butuh Workers +
+   OpenNext, bukan Pages statis.
+3. **Migrasi D1**: terapkan migrasi Drizzle yang ada via
+   `wrangler d1 migrations apply rascal` — lokasi SQL sudah di-wire lewat
+   `migrations_dir` di masing-masing config.
+
+Entry Worker untuk API (`apps/api/src/worker.ts`) sudah ada. Konvensi deploy
+tetap per-app: deploy satu app tidak menyentuh app lain; root hanya menyimpan
+script lingkup repo (lint, typecheck, build, `db:*`) plus wrapper tipis
+opsional seperti `"deploy:api": "pnpm --filter api deploy"`.
+
 ## Catatan monorepo
 
 - **Satu `pnpm-lock.yaml` di root** — jangan jalankan `pnpm install` di dalam

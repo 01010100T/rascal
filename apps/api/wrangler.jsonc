@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "rascal-api",
+  // Entry Worker untuk runtime Cloudflare (sudah ada di src/worker.ts).
+  // Deploy/dev baru berhasil setelah refactor database ke D1 — import chain
+  // app -> @rascal/db saat ini memuat better-sqlite3 (modul native) yang tidak
+  // didukung runtime Workers. Lihat README section "Persiapan Cloudflare".
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-16",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rascal",
+      // Isi dengan database_id hasil `wrangler d1 create rascal`
+      "database_id": "PASTE_DATABASE_ID_DI_SINI",
+      // Migrasi Drizzle yang ada di packages/db/drizzle dipakai apa adanya
+      "migrations_dir": "../../packages/db/drizzle"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "IMAGES",
+      "bucket_name": "rascal-images"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "rascal-backoffice",
+  // Output build OpenNext — dihasilkan oleh `opennextjs-cloudflare build`.
+  // Paket @opennextjs/cloudflare belum dipasang; lihat README section
+  // "Persiapan Cloudflare" untuk prasyaratnya.
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-16",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rascal",
+      // Isi dengan database_id hasil `wrangler d1 create rascal`
+      "database_id": "PASTE_DATABASE_ID_DI_SINI",
+      "migrations_dir": "../../packages/db/drizzle"
+    }
+  ],
+  // Binding R2 untuk fitur upload gambar dari panel admin (mis. foto portfolio).
+  "r2_buckets": [
+    {
+      "binding": "IMAGES",
+      "bucket_name": "rascal-images"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

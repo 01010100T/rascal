@@ -43,6 +43,9 @@ catalog:
   ultracite: ^8.4.2
   "@biomejs/biome": ^2.6.12
 
+  # Cloudflare (persiapan deploy — lihat section "Persiapan Cloudflare" di README)
+  wrangler: ^4.177.0
+
   # Logging
   pino: ^10.4.0
 

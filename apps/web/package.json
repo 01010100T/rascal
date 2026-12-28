@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "build": "next build",
+    "cf:deploy": "wrangler deploy",
+    "cf:dev": "wrangler dev",
     "dev": "next dev",
     "start": "next start",
     "typecheck": "tsc --noEmit"
@@ -30,6 +32,7 @@
     "@types/react-dom": "catalog:",
     "@types/three": "catalog:",
     "tailwindcss": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "wrangler": "catalog:"
   }
 }
