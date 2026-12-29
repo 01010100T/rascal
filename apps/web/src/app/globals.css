@@ -3,6 +3,7 @@
 @theme inline {
   --font-sans: var(--font-inter);
   --font-display: var(--font-bebas);
+  --font-fraktur: var(--font-fraktur);
 
   --color-ink: #0a0908;
   --color-coal: #171512;

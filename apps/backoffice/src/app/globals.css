@@ -1,10 +1,9 @@
 @import "tailwindcss";
 
-/* Design token sama dengan apps/web — bila kelak bertambah banyak, pertimbangkan
-   memindahkannya ke package bersama (mis. packages/ui). */
+/* Token warna sama dengan apps/web — bila kelak bertambah banyak, pertimbangkan
+   memindahkannya ke package bersama (mis. packages/ui). Font: Inter saja (global). */
 @theme inline {
   --font-sans: var(--font-inter);
-  --font-display: var(--font-bebas);
 
   --color-ink: #0a0908;
   --color-coal: #171512;

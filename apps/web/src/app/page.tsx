@@ -66,7 +66,7 @@ export default async function HomePage() {
       {/* Header */}
       <header className="bg-ink/80 fixed inset-x-0 top-0 z-50 border-b border-white/10 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <a className="font-display text-2xl tracking-[0.2em]" href="/">
+          <a className="font-fraktur text-3xl" href="/">
             RASCAL<span className="text-ember">.</span>
           </a>
           <nav className="hidden items-center gap-6 text-sm md:flex">
@@ -346,7 +346,7 @@ export default async function HomePage() {
       {/* Footer */}
       <footer className="bg-coal border-t border-white/10 py-10">
         <div className="text-bone/50 mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 text-sm sm:flex-row">
-          <p className="font-display text-bone text-lg tracking-[0.2em]">
+          <p className="font-fraktur text-bone text-2xl">
             RASCAL<span className="text-ember">.</span> TATTOO STUDIO
           </p>
           <p>

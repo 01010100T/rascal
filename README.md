@@ -7,14 +7,14 @@ API adalah satu-satunya pemilik database (**D1**) & storage (**R2**).
 
 ## Stack
 
-| Bagian            | Teknologi                                                                                                            |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`        | Next.js 16 (App Router), Tailwind CSS 4, React 19, R3F (`@react-three/fiber` + `three`), GSAP + ScrollTrigger, Lenis |
-| `apps/backoffice` | Next.js 16 (App Router), Tailwind CSS 4 — panel admin terpisah (port 3001)                                           |
-| `apps/api`        | Hono di Cloudflare Workers — satu-satunya pemilik D1 & R2; dev lokal via `wrangler dev` (:8787)                      |
-| `packages/db`     | Drizzle ORM + D1 — client tunggal, dipakai hanya oleh `apps/api`; drizzle-kit untuk generate migrasi                 |
-| `packages/shared` | Skema Zod & tipe DTO bersama, helper auth (scrypt + token HMAC), logger pino                                         |
-| Logging           | [pino](https://getpino.io) — JSON terstruktur ke stdout, child logger per service                                    |
+| Bagian            | Teknologi                                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/web`        | Next.js 16 (App Router), Tailwind CSS 4, React 19, R3F (`@react-three/fiber` + `@react-three/drei` + `three`), GSAP + ScrollTrigger, Lenis |
+| `apps/backoffice` | Next.js 16 (App Router), Tailwind CSS 4 — panel admin terpisah (port 3001)                                                                 |
+| `apps/api`        | Hono di Cloudflare Workers — satu-satunya pemilik D1 & R2; dev lokal via `wrangler dev` (:8787)                                            |
+| `packages/db`     | Drizzle ORM + D1 — client tunggal, dipakai hanya oleh `apps/api`; drizzle-kit untuk generate migrasi                                       |
+| `packages/shared` | Skema Zod & tipe DTO bersama, helper auth (scrypt + token HMAC), logger pino                                                               |
+| Logging           | [pino](https://getpino.io) — JSON terstruktur ke stdout, child logger per service                                                          |
 
 ## Struktur
 

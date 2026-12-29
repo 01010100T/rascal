@@ -44,7 +44,7 @@ export function PageHeader({
 }) {
   return (
     <div>
-      <h1 className="font-display text-4xl tracking-wide">{title}</h1>
+      <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
       {description ? (
         <p className="text-bone/50 mt-2 text-sm">{description}</p>
       ) : null}
@@ -61,7 +61,7 @@ export function Card({
 }) {
   return (
     <section className="bg-coal rounded-lg border border-white/10 p-6">
-      <h2 className="font-display text-2xl tracking-wide">{title}</h2>
+      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
   );

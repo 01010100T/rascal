@@ -1,12 +1,6 @@
 import type { Metadata } from "next";
-import { Bebas_Neue, Inter } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
-
-const bebas = Bebas_Neue({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-bebas",
-});
 
 const inter = Inter({
   subsets: ["latin"],
@@ -28,7 +22,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html className={`${bebas.variable} ${inter.variable}`} lang="id">
+    <html className={inter.variable} lang="id">
       <body className="bg-ink text-bone font-sans antialiased">{children}</body>
     </html>
   );

@@ -28,7 +28,7 @@ export default async function BackofficeLayout({
   return (
     <div className="min-h-screen lg:flex">
       <aside className="bg-coal border-b border-white/10 p-6 lg:min-h-screen lg:w-64 lg:shrink-0 lg:border-r lg:border-b-0">
-        <p className="font-display text-2xl tracking-[0.2em]">
+        <p className="text-xl font-bold tracking-[0.2em]">
           RASCAL<span className="text-ember">.</span>
         </p>
         <p className="text-bone/40 mt-1 text-xs tracking-widest uppercase">

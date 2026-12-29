@@ -23,7 +23,7 @@ export default async function LoginPage({
   return (
     <main className="flex min-h-screen items-center justify-center px-6">
       <div className="bg-coal w-full max-w-sm rounded-lg border border-white/10 p-8">
-        <p className="font-display text-3xl tracking-[0.2em]">
+        <p className="text-2xl font-bold tracking-[0.2em]">
           RASCAL<span className="text-ember">.</span>
         </p>
         <h1 className="text-bone/50 mt-2 text-xs tracking-widest uppercase">

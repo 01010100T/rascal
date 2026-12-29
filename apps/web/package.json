@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@rascal/shared": "workspace:*",
+    "@react-three/drei": "catalog:",
     "@react-three/fiber": "catalog:",
     "gsap": "catalog:",
     "lenis": "catalog:",
