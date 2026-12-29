@@ -5,24 +5,30 @@ dibangun sebagai monorepo **pnpm workspaces** dengan versi dependensi
 terpusat via fitur **`catalog:`**. App Next.js adalah klien HTTP murni;
 API adalah satu-satunya pemilik database (**D1**) & storage (**R2**).
 
+> **Status saat ini**: fondasi siap hingga seeder — monorepo, skema DB +
+> migrasi, seed akun backoffice, API Worker dengan `/health` +
+> `/api/auth/login`, auth (scrypt + token HMAC), dan logger. Tampilan web &
+> backoffice masih **shell kosong** dan endpoint fitur **belum ada** —
+> keduanya dibangun **bertahap sesuai perintah**.
+
 ## Stack
 
-| Bagian            | Teknologi                                                                                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `apps/web`        | Next.js 16 (App Router), Tailwind CSS 4, React 19, R3F (`@react-three/fiber` + `@react-three/drei` + `three`), GSAP + ScrollTrigger, Lenis |
-| `apps/backoffice` | Next.js 16 (App Router), Tailwind CSS 4 — panel admin terpisah (port 3001)                                                                 |
-| `apps/api`        | Hono di Cloudflare Workers — satu-satunya pemilik D1 & R2; dev lokal via `wrangler dev` (:8787)                                            |
-| `packages/db`     | Drizzle ORM + D1 — client tunggal, dipakai hanya oleh `apps/api`; drizzle-kit untuk generate migrasi                                       |
-| `packages/shared` | Skema Zod & tipe DTO bersama, helper auth (scrypt + token HMAC), logger pino                                                               |
-| Logging           | [pino](https://getpino.io) — JSON terstruktur ke stdout, child logger per service                                                          |
+| Bagian            | Teknologi                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------- |
+| `apps/web`        | Next.js 16 (App Router), Tailwind CSS 4, React 19 — shell kosong                                     |
+| `apps/backoffice` | Next.js 16 (App Router), Tailwind CSS 4 — panel admin (port 3001), shell kosong                      |
+| `apps/api`        | Hono di Cloudflare Workers — satu-satunya pemilik D1 & R2; dev lokal via `wrangler dev` (:8787)      |
+| `packages/db`     | Drizzle ORM + D1 — client tunggal, dipakai hanya oleh `apps/api`; drizzle-kit untuk generate migrasi |
+| `packages/shared` | Skema Zod & tipe DTO bersama, helper auth (scrypt + token HMAC), logger pino                         |
+| Logging           | [pino](https://getpino.io) — JSON terstruktur ke stdout, child logger per service                    |
 
 ## Struktur
 
 ```text
 rascal/
 ├── apps/
-│   ├── web/          # Next.js — landing page situs utama (port 3000)
-│   ├── backoffice/   # Next.js — panel admin terpisah (port 3001)
+│   ├── web/          # Next.js — situs utama (port 3000), shell kosong
+│   ├── backoffice/   # Next.js — panel admin (port 3001), shell kosong
 │   └── api/          # Hono REST API di Workers (wrangler dev :8787) — pemilik D1 & R2
 ├── packages/
 │   ├── db/           # @rascal/db — skema Drizzle, client D1, generator seed SQL
@@ -47,7 +53,7 @@ pnpm install
 cp .env.example .env
 
 # 2. Siapkan database D1 lokal: generate migrasi (saat skema berubah),
-#    terapkan ke D1 lokal, lalu seed (reset + data contoh + akun backoffice)
+#    terapkan ke D1 lokal, lalu seed (reset + akun backoffice saja)
 pnpm db:generate     # hanya perlu diulang ketika packages/db/src/schema.ts berubah
 pnpm db:migrate      # wrangler d1 migrations apply DB --local
 pnpm db:seed         # generate SQL seed + wrangler d1 execute --local (aman diulang)
@@ -60,9 +66,9 @@ pnpm dev:backoffice  # panel admin di http://localhost:3001
 pnpm dev
 ```
 
-Buka http://localhost:3000 untuk situs utama, http://localhost:3001 untuk
-backoffice (login di http://localhost:3001/login), dan
-http://localhost:8787/health untuk cek API. Alur data:
+Saat ini `http://localhost:3000` (web) dan `http://localhost:3001`
+(backoffice) masih menampilkan halaman kosong — tampilan dibangun bertahap.
+Cek API di http://localhost:8787/health. Alur data ke depannya:
 `Next.js → HTTP → API Worker (:8787) → D1 lokal`.
 
 **Akun backoffice default (development):**
@@ -105,31 +111,21 @@ Catatan fish: set variabel satu perintah dengan `env KEY=value pnpm dev:api`.
 | `pnpm db:generate`                            | Generate file migrasi SQL dari skema Drizzle          |
 | `pnpm db:migrate`                             | Terapkan migrasi ke D1 lokal (`wrangler ... --local`) |
 | `pnpm db:migrate:remote`                      | Terapkan migrasi ke D1 remote (butuh login)           |
-| `pnpm db:seed`                                | Reset + isi data contoh ke D1 lokal via SQL           |
+| `pnpm db:seed`                                | Reset + isi akun backoffice ke D1 lokal via SQL       |
 
 ## REST API (ringkasan)
 
-Publik:
+Saat ini hanya:
 
 ```text
 GET  /health
-GET  /api/artists              GET  /api/artists/:slug
-GET  /api/services             GET  /api/portfolio?featured=1&artistId=2
-GET  /api/testimonials         POST /api/bookings
-                               POST /api/testimonials
-                               POST /api/auth/login
+POST /api/auth/login
 ```
 
-Admin (header `Authorization: Bearer <token>` dari `/api/auth/login`):
-
-```text
-GET    /api/admin/overview
-GET    /api/admin/bookings          PATCH /api/admin/bookings/:id
-GET/POST /api/admin/artists         GET/POST /api/admin/services
-GET/POST /api/admin/portfolio
-GET    /api/admin/testimonials      PATCH /api/admin/testimonials/:id
-                                    DELETE /api/admin/testimonials/:id
-```
+Endpoint fitur (artists, services, portfolio, bookings, testimonials, dan
+admin CRUD-nya) **belum ada** — ditambahkan bertahap sesuai perintah. Guard
+admin sudah terpasang: semua path `/api/admin/*` mengembalikan `401` tanpa
+header `Authorization: Bearer <token>` yang valid (token dari `/api/auth/login`).
 
 ## Logging
 
@@ -142,8 +138,9 @@ log. Level diatur dengan env `LOG_LEVEL` (default `info`).
 
 - **API**: setiap request (method, path, status, durasi), login berhasil/gagal,
   akses admin tanpa token, dan error tak ter-handle.
-- **Web**: booking baru dari formulir landing page.
-- **Backoffice**: login berhasil/gagal.
+- **Web & backoffice**: helper logger siap dipakai (`createLogger("web")` /
+  `createLogger("backoffice")` sudah terpasang di `src/lib/actions.ts`);
+  pemicu log menyusul bersama tampilan.
 - **DB**: hasil migrasi dan seed.
 
 ## Cloudflare
@@ -203,5 +200,5 @@ Status saat ini:
 - Lint & format ditangani **Ultracite** (preset Biome `core` + `next` +
   `react`) dengan satu konfigurasi di `biome.jsonc` root — ESLint tidak
   dipakai lagi. Jalankan `pnpm lint` / `pnpm lint:fix` dari root.
-- File database (`data/*.db*` termasuk WAL/SHM), `node_modules`, dan `.env*`
-  (kecuali `.env.example`) sudah masuk `.gitignore` root.
+- `node_modules`, `.env*` (kecuali `.env.example`), `.dev.vars`, `.wrangler/`,
+  dan artefak build (`.next/`, `.open-next/`) sudah masuk `.gitignore` root.

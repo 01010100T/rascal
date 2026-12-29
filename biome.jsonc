@@ -15,19 +15,5 @@
       "!**/next-env.d.ts",
       "!**/*.tsbuildinfo"
     ]
-  },
-  "overrides": [
-    {
-      // JSX intrinsik R3F (args, attach, wireframe, dst.) bukan atribut DOM —
-      // false positive noUnknownAttribute.
-      "includes": ["apps/web/src/components/scene.tsx"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noUnknownAttribute": "off"
-          }
-        }
-      }
-    }
-  ]
+  }
 }
