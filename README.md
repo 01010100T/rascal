@@ -7,15 +7,16 @@ API adalah satu-satunya pemilik database (**D1**) & storage (**R2**).
 
 > **Status saat ini**: fondasi siap hingga seeder — monorepo, skema DB +
 > migrasi, seed akun backoffice, API Worker dengan `/health` +
-> `/api/auth/login`, auth (scrypt + token HMAC), dan logger. Tampilan web &
-> backoffice masih **shell kosong** dan endpoint fitur **belum ada** —
-> keduanya dibangun **bertahap sesuai perintah**.
+> `/api/auth/login`, auth (scrypt + token HMAC), dan logger. **Web** sudah
+> punya hero single-screen (diadaptasi dari `.cache/reference-web.html`,
+> di-gitignore); **backoffice** masih shell kosong dan endpoint fitur
+> **belum ada** — sisanya dibangun **bertahap sesuai perintah**.
 
 ## Stack
 
 | Bagian            | Teknologi                                                                                            |
 | ----------------- | ---------------------------------------------------------------------------------------------------- |
-| `apps/web`        | Next.js 16 (App Router), Tailwind CSS 4, React 19 — shell kosong                                     |
+| `apps/web`        | Next.js 16 (App Router), Tailwind CSS 4, React 19 — hero single-screen (Inter + UnifrakturMaguntia)  |
 | `apps/backoffice` | Next.js 16 (App Router), Tailwind CSS 4 — panel admin (port 3001), shell kosong                      |
 | `apps/api`        | Hono di Cloudflare Workers — satu-satunya pemilik D1 & R2; dev lokal via `wrangler dev` (:8787)      |
 | `packages/db`     | Drizzle ORM + D1 — client tunggal, dipakai hanya oleh `apps/api`; drizzle-kit untuk generate migrasi |
@@ -27,7 +28,7 @@ API adalah satu-satunya pemilik database (**D1**) & storage (**R2**).
 ```text
 rascal/
 ├── apps/
-│   ├── web/          # Next.js — situs utama (port 3000), shell kosong
+│   ├── web/          # Next.js — situs utama (port 3000) — hero single-screen
 │   ├── backoffice/   # Next.js — panel admin (port 3001), shell kosong
 │   └── api/          # Hono REST API di Workers (wrangler dev :8787) — pemilik D1 & R2
 ├── packages/

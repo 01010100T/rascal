@@ -1,1 +1,92 @@
 @import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter);
+  --font-gothic: var(--font-gothic);
+}
+
+/* Fallback background bila WebGL tidak tersedia — canvas shader menutupi
+   ini saat aktif (warna mengikuti backgroundConfig.colors). */
+body {
+  background: radial-gradient(ellipse at 50% 50%, #1f1f22 0%, #0a0a0a 65%);
+}
+
+@theme {
+  /* Entrance curtain: layar hitam memudar saat load (dark-to-light). */
+  --animate-curtain: fade-out-curtain 1.8s cubic-bezier(0.22, 1, 0.36, 1)
+    forwards;
+
+  /* Staggered text entrance (delay bertahap, mengikuti reference + spec).
+     Elemen ATAS (navbar) masuk dari atas ke bawah; elemen BAWAH (footer)
+     tetap dari bawah ke atas. */
+  --animate-nav: text-reveal-down 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.5s
+    forwards;
+  --animate-gothic: gothic-reveal 2s cubic-bezier(0.16, 1, 0.3, 1) 0.3s forwards;
+  --animate-footer-1: text-reveal-up 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.75s
+    forwards;
+  --animate-footer-2: text-reveal-up 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.95s
+    forwards;
+  --animate-footer-3: text-reveal-up 1.1s cubic-bezier(0.16, 1, 0.3, 1) 1.15s
+    forwards;
+  --animate-scroll: text-reveal-up 1.1s cubic-bezier(0.16, 1, 0.3, 1) 1.25s
+    forwards;
+
+  /* Denyut garis indikator scroll. */
+  --animate-pulse-line: pulse-line 3s ease-in-out infinite;
+
+  @keyframes fade-out-curtain {
+    0% {
+      visibility: visible;
+      opacity: 1;
+    }
+    100% {
+      visibility: hidden;
+      opacity: 0;
+    }
+  }
+
+  @keyframes text-reveal-up {
+    0% {
+      opacity: 0;
+      transform: translateY(22px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes text-reveal-down {
+    0% {
+      opacity: 0;
+      transform: translateY(-22px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes gothic-reveal {
+    0% {
+      opacity: 0;
+      filter: blur(12px);
+      transform: scale(1.06);
+    }
+    100% {
+      opacity: 1;
+      filter: blur(0);
+      transform: scale(1);
+    }
+  }
+
+  @keyframes pulse-line {
+    0%,
+    100% {
+      opacity: 0.4;
+    }
+    50% {
+      opacity: 0.9;
+    }
+  }
+}
